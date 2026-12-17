@@ -2,7 +2,7 @@
 import { textFeats, imageStats } from './features.js';
 import { clipPrep, photoScore } from './clip.js';
 const ort = globalThis.ort;
-const CLIP_URL_DEFAULT = 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_q4.onnx';
+const CLIP_URL_DEFAULT = 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6b7c523703ae26e39be4b03774966f8571c7f523/onnx/vision_model_q4.onnx';
 let meta, ridge, adoption, clip;
 export async function loadCore(base = './model/') {
   ort.env.wasm.wasmPaths = new URL('./vendor/', import.meta.url).href; ort.env.wasm.numThreads = 1;

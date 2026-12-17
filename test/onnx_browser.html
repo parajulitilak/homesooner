@@ -5,7 +5,7 @@ ort.env.wasm.wasmPaths = '/web/node_modules/onnxruntime-web/dist/';
 ort.env.wasm.numThreads = 1;
 window.run = async () => {
   const t0 = performance.now();
-  const sess = await ort.InferenceSession.create('/models/adoption.onnx', { executionProviders: ['wasm'] });
+  const sess = await ort.InferenceSession.create('/web/model/adoption.onnx', { executionProviders: ['wasm'] });
   const tLoad = performance.now() - t0;
   const fx = await (await fetch('/data/onnx_fixtures.json')).json();
   const n = fx.length, f = fx[0].x.length, buf = new Float32Array(n * f);

@@ -12,3 +12,10 @@ nb_out/
 data/*.npy
 data/*.csv
 deliverables/
+models/*.onnx
+models/adoption_meta.json
+models/calibration.json
+.ipynb_checkpoints/
+node_modules/
+.DS_Store
+.venv/

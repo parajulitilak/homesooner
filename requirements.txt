@@ -1,0 +1,12 @@
+# Python 3.13. These versions reproduce the committed model in web/model/.
+numpy==2.5.3
+pandas==3.0.5
+scikit-learn==1.10.0
+scipy==1.18.1
+lightgbm==4.7.0
+onnx==1.23.2
+onnxmltools==1.17.0
+onnxruntime==1.29.0
+pillow==13.0.0.post1
+tokenizers==0.23.3
+matplotlib==3.11.2

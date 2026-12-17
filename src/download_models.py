@@ -1,6 +1,6 @@
 """Download the CLIP ViT-B/32 ONNX files used for training (MIT-licensed OpenAI CLIP, ONNX export by Xenova)."""
 import os, urllib.request
-BASE = 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/'
+BASE = 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6b7c523703ae26e39be4b03774966f8571c7f523/'
 FILES = ['onnx/vision_model_q4.onnx', 'onnx/text_model_quantized.onnx', 'tokenizer.json']
 os.makedirs('models/clip', exist_ok=True)
 for f in FILES:

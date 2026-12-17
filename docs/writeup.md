@@ -1,6 +1,6 @@
 # HomeSooner: listing coach and long-stay fund for PetFinder.my, running in the browser
 
-**Live demo:** https://parajulitilak.github.io/homesooner/ · **Notebook:** https://www.kaggle.com/code/parajulitilaks/homesooner-in-browser-adoption-model · **Code:** https://github.com/parajulitilak/homesooner · **Video:** (YouTube link)
+**Live demo:** https://parajulitilak.github.io/homesooner/ · **Notebook:** https://www.kaggle.com/code/parajulitilaks/homesooner-in-browser-adoption-model · **Code:** https://github.com/parajulitilak/homesooner
 
 ## The problem
 
@@ -16,7 +16,7 @@ campaign card ready to share.
 ## What the user sees
 
 1. **Upload photos and fill in the short form** (the same fields PetFinder.my already asks for).
-2. **Listing strength** from 0 to 100, with calibrated odds of adoption within 7, 30 and 90 days.
+2. **Listing strength** from 0 to 100, with calibrated odds of adoption within a month and of still waiting after 100 days.
 3. **Fixes ranked by measured effect.** Each fix is scored by the model itself: HomeSooner changes that one
    input (for example, five photos instead of one, or a description of about 90 words) and reports how
    much the prediction moves. In the demo video, a listing with a cluttered cover photo and a one-line
@@ -43,8 +43,7 @@ validation.
 
 | Features | GroupKFold QWK |
 |---|---|
-| Form fields | 0.369 |
-| + description text features | 0.373 |
+| Form fields + description text features | 0.373 |
 | + photo statistics | 0.374 |
 | + paid Google Vision and NL features (ablation only, not used) | 0.380 |
 | + CLIP photo score instead, nested stack (**HomeSooner**) | **0.414** |
@@ -89,7 +88,9 @@ within 100 days rises steadily from 6% in the strongest band to about two thirds
 * **The photo score partly measures youth.** Kittens and puppies look adoptable. So the score is used only to
   compare photos of the same pet when choosing a cover, never to judge one pet against another.
 * **Pawpularity scores** from the other PetFinder dataset added nothing.
-* **MobileCLIP** would be smaller and faster, but its licence is research only, so I did not use it.
+* **MobileCLIP** would be smaller and faster, but its licence is research only, so I did not use it. CLIP itself is
+  MIT-licensed, and OpenAI's model card asks for in-domain testing before deployment: HomeSooner uses it only through a
+  ridge score validated by rescuer-grouped folds on PetFinder.my photos, and only to compare photos of the same pet.
 
 ## Operating cost
 
@@ -132,5 +133,6 @@ long-stay fund turns the model's estimate into a concrete ask: a goal in ringgit
 
 The public Kaggle notebook rebuilds everything from raw competition data: features, photo statistics, CLIP
 embeddings, the validation table, the ONNX model, calibration and the cost table. The GitHub repository
-contains the app, the parity tests and the same pipeline as scripts. Code is MIT licensed. Competition
-data is not redistributed.
+contains the app, the parity tests and the same pipeline as scripts. Code is MIT licensed and this writeup is
+CC BY 4.0. No listings, photos, descriptions or IDs from the competition are redistributed; the only data file is
+the breed, colour and state lookup table that the form needs.

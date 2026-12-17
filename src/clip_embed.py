@@ -1,4 +1,4 @@
-"""Embed every cover photo with CLIP ViT-B/32 (int8 ONNX, the same file a browser would run)."""
+"""Embed every cover photo with CLIP ViT-B/32 (4-bit q4 ONNX by default, the same file the browser runs)."""
 import numpy as np, pandas as pd, onnxruntime as ort, time, os
 from PIL import Image, ImageOps
 M='models/clip'; R='data/raw/petfinder-adoption-prediction'
