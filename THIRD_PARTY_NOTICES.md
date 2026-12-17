@@ -15,6 +15,13 @@ ONNX, Eigen, re2, Microsoft GSL, SafeInt, nlohmann/json, FlatBuffers, XNNPACK, c
 Their notices are reproduced unchanged in `web/vendor/ThirdPartyNotices-onnxruntime.txt`
 (from https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt).
 
+### qrcode-generator 2.0.4
+File: `web/vendor/qrcode-generator.mjs` (unmodified copy of `dist/qrcode.mjs` from the npm package
+qrcode-generator@2.0.4, SHA-256 `ea91d7118a5395289170da848b7c6758b996163bfbccf312591ab65a4911b7c0`).
+Draws the QR code on campaign cards. Source: https://github.com/kazuhikoarase/qrcode-generator.
+License: MIT License, copyright (c) 2009 Kazuhiko Arase. Full text: `web/vendor/LICENSE-qrcode-generator.txt`.
+"QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+
 ## Downloaded at run time (not included here)
 
 ### CLIP ViT-B/32 image encoder, 4-bit ONNX (`onnx/vision_model_q4.onnx`)
@@ -25,6 +32,8 @@ ONNX conversion by Xenova, MIT License. Original model: OpenAI CLIP, https://git
 MIT License, copyright (c) 2021 OpenAI.
 `models/clip_prompts.json` holds text embeddings of author-written prompts, computed with the CLIP text encoder from
 the same repository (`onnx/text_model_quantized.onnx`).
+`web/model/pet_gate.json` likewise holds text embeddings of author-written prompts (`src/pet_gate.py`), computed with
+`onnx/text_model.onnx` from the same repository and revision.
 
 ## Python packages used by `src/` and `notebooks/` (installed separately, not included)
 numpy (BSD-3-Clause), pandas (BSD-3-Clause), scikit-learn (BSD-3-Clause), SciPy (BSD-3-Clause), LightGBM (MIT),

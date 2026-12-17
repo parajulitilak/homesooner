@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- This page may load its own files only: no outside scripts, no requests from scripts, no form posts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>HomeSooner campaign page</title>
+<meta name="description" content="A rescue pet’s fundraising page made with HomeSooner. Gifts go straight to the rescuer; the test checkout on this page is simulated.">
+<meta property="og:title" content="Help a rescue pet waiting for a home">
+<meta property="og:description" content="A HomeSooner campaign page. Gifts go straight to the rescuer. Check the PetFinder.my listing ID before you give.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%BE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="campaign.css">
+</head>
+<body class="campaign">
+<header class="top">
+  <a class="brand" href="./" aria-label="HomeSooner home"><span class="logo" aria-hidden="true">🐾</span><div><h1>HomeSooner</h1><p>Campaign page</p></div></a>
+  <p class="privacy">HomeSooner never handles donations.</p>
+</header>
+
+<main class="c-main">
+  <noscript><div class="card"><h2>This page needs JavaScript</h2><p>The campaign details travel inside the link and are read on your device. Turn on JavaScript, or ask the rescuer for their donation details directly.</p></div></noscript>
+
+  <section class="card" id="errorView" hidden aria-live="polite">
+    <h2 id="errorTitle" tabindex="-1">This campaign link can’t be shown</h2>
+    <p id="errorMsg"></p>
+    <p class="muted small">Nothing was sent anywhere: the page only reads the link on your device.</p>
+    <div class="actions">
+      <button type="button" id="showExample" class="primary">See an example campaign</button>
+      <a class="button" href="./">Make a card for a rescue pet</a>
+    </div>
+  </section>
+
+  <div id="campaignView" hidden>
+    <section class="card hero" aria-labelledby="petTitle">
+      <p class="flag demo" id="demoFlag" hidden>Example campaign. The pet and the listing ID are made up, and there is no donation link.</p>
+      <p class="flag closed" id="closedFlag" hidden></p>
+      <p class="species" id="speciesIcon" aria-hidden="true"></p>
+      <h2 id="petTitle" tabindex="-1"></h2>
+      <p id="petLead"></p>
+      <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-labelledby="raisedLine">
+        <div class="bar-real" id="barReal"></div><div class="bar-sim" id="barSim"></div>
+      </div>
+      <p class="raised" id="raisedLine"><b id="raisedNow"></b> of <b id="goalAmt"></b><span id="goalReached" hidden> · goal reached</span></p>
+      <p class="muted small" id="raisedSplit"></p>
+      <ul class="goal-lines" id="goalLines"></ul>
+      <p class="muted small">The goal comes from the expected wait (predicted from past PetFinder.my listings) times the rescuer’s daily cost. It cannot be typed in.</p>
+    </section>
+
+    <section class="card" id="giveCard" aria-labelledby="giveTitle">
+      <h2 id="giveTitle">Give</h2>
+      <fieldset class="presets" id="presets">
+        <legend>Choose an amount</legend>
+        <div class="preset-list" id="presetList"></div>
+        <label class="other">Other amount (RM)<input id="amount" type="text" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="e.g. 25" aria-describedby="amountMsg"></label>
+        <small class="msg" id="amountMsg" hidden></small>
+      </fieldset>
+
+      <div class="path real" id="realPath">
+        <h3>Real gift, straight to the rescuer</h3>
+        <p class="verify">First check this pet on PetFinder.my: listing ID <b id="listingId"></b> <button type="button" id="copyId" class="mini">Copy ID</button></p>
+        <p class="muted small">HomeSooner cannot confirm who owns a donation link. The rescuer named on that PetFinder.my listing should be the person you pay.</p>
+        <div id="giveWeb" hidden>
+          <p class="dest">You will leave this page for <b id="giveHost"></b></p>
+          <p class="muted small addr" id="giveAddr"></p>
+          <p class="msg warn" id="unknownNote" hidden>HomeSooner does not recognise this site. Only give if you know the rescuer.</p>
+          <label class="check" id="trustRow" hidden><input type="checkbox" id="trustBox"><span id="trustText"></span></label>
+          <a id="giveLink" class="button primary big" target="_blank" rel="noopener noreferrer nofollow">Give via the rescuer’s link</a>
+          <p class="muted small">You enter the amount on the rescuer’s page. HomeSooner takes no cut and sees nothing.</p>
+        </div>
+        <div id="giveDirect" hidden>
+          <p class="dest" id="directLabel"></p>
+          <p class="direct-id"><b id="directId"></b> <button type="button" id="copyDirect" class="mini">Copy</button></p>
+          <ol class="steps small"><li>Open your banking app and choose DuitNow transfer.</li><li>Paste this ID and check the name the bank shows before you pay.</li><li>Use the listing ID as the payment reference.</li></ol>
+        </div>
+        <p class="msg" id="noLink" hidden>This example has no donation link. Use the test donation below to see how a checkout would work.</p>
+      </div>
+
+      <div class="path sim" id="simPath">
+        <h3>Test donation <span class="sim-tag">SIMULATED</span></h3>
+        <p class="small">See the checkout a payment gateway would add. No money moves and nothing leaves this device.</p>
+        <button type="button" id="simOpen" aria-controls="checkout" aria-expanded="false">Test donation (SIMULATED)</button>
+
+        <form id="checkout" class="checkout" hidden novalidate autocomplete="off">
+          <p class="sim-banner">SIMULATED checkout. Do not enter real payment details.</p>
+          <p class="pay-line">Gift to the rescuer: <b id="coGift"></b></p>
+          <label class="check"><input type="checkbox" id="tip"><span>Add RM 2 for PetFinder.my <small class="muted">(simulated: one way the platform itself could be funded)</small></span></label>
+
+          <div class="tabs" role="tablist" aria-label="Payment method (simulated)">
+            <button type="button" role="tab" id="tab-duitnow" aria-controls="panel-duitnow" aria-selected="true">DuitNow QR</button>
+            <button type="button" role="tab" id="tab-fpx" aria-controls="panel-fpx" aria-selected="false" tabindex="-1">FPX</button>
+            <button type="button" role="tab" id="tab-card" aria-controls="panel-card" aria-selected="false" tabindex="-1">Card</button>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-duitnow" aria-labelledby="tab-duitnow">
+            <canvas id="simQr" width="232" height="232" role="img" aria-label="Simulated DuitNow QR code. It cannot be paid."></canvas>
+            <p class="small muted">A real checkout shows a DuitNow QR code to scan with a banking app. This one is a dummy and cannot be paid.</p>
+            <fieldset class="seg"><legend>The test banking app answers</legend>
+              <label><input type="radio" name="duitnowOutcome" value="approve" checked> Approved</label>
+              <label><input type="radio" name="duitnowOutcome" value="decline"> Declined</label>
+            </fieldset>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-fpx" aria-labelledby="tab-fpx" hidden>
+            <label>Test bank<select id="fpxBank">
+              <option value="approve">Test Bank A (approves)</option>
+              <option value="funds">Test Bank B (declines: not enough funds)</option>
+              <option value="timeout">Test Bank C (declines: no answer in time)</option>
+            </select></label>
+            <p class="small muted">A real FPX checkout sends you to your own bank to log in. Here you only pick a test bank.</p>
+          </div>
+          <div class="panel" role="tabpanel" id="panel-card" aria-labelledby="tab-card" hidden>
+            <p class="small"><b>Test cards only.</b> Never type a real card number here.</p>
+            <div class="actions">
+              <button type="button" class="mini" id="fillOk">Use test card 4242 4242 4242 4242 (approves)</button>
+              <button type="button" class="mini" id="fillNo">Use test card 4000 0000 0000 0002 (declines)</button>
+            </div>
+            <label>Card number<input id="cardNumber" inputmode="numeric" maxlength="23" placeholder="4242 4242 4242 4242" aria-describedby="cardMsg"></label>
+            <div class="grid two">
+              <label>Expiry (MM/YY)<input id="cardExpiry" inputmode="numeric" maxlength="5" placeholder="12/30"></label>
+              <label>Security code<input id="cardCvc" inputmode="numeric" maxlength="4" placeholder="123"></label>
+            </div>
+            <small class="msg" id="cardMsg" hidden></small>
+          </div>
+
+          <div class="hp" aria-hidden="true"><label>Leave this field empty<input id="hpField" name="hs_company_site" tabindex="-1" autocomplete="off"></label></div>
+
+          <p class="fee-line small" id="feeLine"></p>
+          <p class="msg error" id="pauseMsg" hidden><span id="pauseText" role="alert"></span> <span id="pauseLeft" aria-hidden="true"></span></p>
+          <div class="actions">
+            <button type="submit" id="payBtn" class="primary">Pay (SIMULATED)</button>
+            <button type="button" id="simCancel">Cancel</button>
+          </div>
+          <ul class="rules small muted" id="rules">
+            <li><b>Amount limits.</b> RM 1 to RM 1,000 here. A real gateway sets a minimum and a maximum per payment.</li>
+            <li><b>Three declines in 60 seconds pause checkout.</b> A real gateway does this to stop thieves testing stolen cards with small gifts.</li>
+            <li><b>A hidden trap field.</b> People never see it, simple bots fill it in, and the payment is dropped. A real gateway adds bot checks like this.</li>
+          </ul>
+        </form>
+
+        <div id="processing" class="processing" role="status" hidden><span class="spinner" aria-hidden="true"></span> Processing the test payment… (simulated)</div>
+
+        <div id="result" class="result" hidden>
+          <h3 id="resultTitle" tabindex="-1"></h3>
+          <p id="resultMsg"></p>
+          <dl class="receipt" id="receipt" hidden></dl>
+          <p class="small muted" id="resultNote"></p>
+          <div class="actions">
+            <button type="button" id="again" class="primary">Make another test donation</button>
+            <button type="button" id="resultClose">Close</button>
+          </div>
+        </div>
+
+        <div id="simLog" class="sim-log" hidden>
+          <h3>Test donations on this device <span class="sim-tag">SIMULATED</span></h3>
+          <ul id="simList" class="small"></ul>
+          <button type="button" id="simReset" class="mini">Clear test donations</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="shareBox" aria-labelledby="shareTitle">
+      <h2 id="shareTitle">Share this page</h2>
+      <div class="share-row">
+        <label>Message language<select id="shareLang"><option value="en">English</option><option value="ms">Bahasa Melayu</option><option value="zh">中文</option></select></label>
+        <div class="actions">
+          <button type="button" id="shareBtn" class="primary">Share</button>
+          <button type="button" id="copyLink">Copy message and link</button>
+        </div>
+      </div>
+      <textarea id="sharePreview" rows="4" readonly aria-label="Message that will be shared"></textarea>
+      <p class="msg ok" id="shareMsg" role="status" hidden></p>
+    </section>
+
+    <details class="card" id="rescuerBox">
+      <summary>Are you the rescuer? Update this page</summary>
+      <p class="small muted">The page has no server, so its figures live in the link. Change them here, then share the new link. Donors see the amount as “reported by the rescuer, not verified”.</p>
+      <div class="grid two">
+        <label>Raised so far (RM)<input id="upRaised" type="text" inputmode="decimal" autocomplete="off" maxlength="10" aria-describedby="upMsg"></label>
+        <label class="check"><input type="checkbox" id="upAdopted"><span>Adopted: close this campaign with a thank-you</span></label>
+      </div>
+      <small class="msg" id="upMsg" hidden></small>
+      <div class="actions"><button type="button" id="upApply" class="primary">Update the link</button></div>
+    </details>
+
+    <details class="card" id="aboutBox">
+      <summary>About this page and what is simulated</summary>
+      <ul class="small">
+        <li><b>Real:</b> the rescuer’s own donation link or DuitNow ID, the PetFinder.my listing ID and the goal. HomeSooner checks the link’s form (https only, no look-alike or shortened addresses) but cannot verify who owns it.</li>
+        <li><b>Simulated:</b> the test checkout, its receipts and fees, the RM 2 for PetFinder.my, and the “test donations on this device” in the progress bar. No payment is processed and no data leaves this device.</li>
+        <li><b>Fees shown on test receipts</b> are published prices: DuitNow transfers are free for consumers (<a href="https://duitnow.my/Transfer/index.html" rel="noopener noreferrer" target="_blank">PayNet</a>); FPX via toyyibPay costs RM 1.00 per payment (<a href="https://www.toyyibpay.com/pricing-plans/" rel="noopener noreferrer" target="_blank">toyyibPay</a>); cards are priced as PayPal Malaysia domestic payments, 3.90% + RM 2.00 (<a href="https://www.paypal.com/my/business/paypal-business-fees" rel="noopener noreferrer" target="_blank">PayPal</a>).</li>
+        <li><b>Raised so far</b> is typed by the rescuer and travels in the link. It is not verified.</li>
+        <li><b>Sample data:</b> <a href="data/synthetic_transactions.csv" download>synthetic transaction log (CSV)</a>, about 5,000 simulated gifts in the format a gateway would export. Every row is made up.</li>
+      </ul>
+    </details>
+  </div>
+
+  <p class="footnote">HomeSooner is an independent entry to the Kaggle PetFinder.my AI Fur Good hackathon, not affiliated with or endorsed by PetFinder.my. This page makes no requests to PetFinder.my or any other service. <a href="./">Make a card for a rescue pet</a>.</p>
+</main>
+<script type="module" src="campaign.js"></script>
+</body>
+</html>

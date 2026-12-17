@@ -1,9 +1,9 @@
 // Inference engine: photo -> (stats, CLIP q4 -> ridge) + listing -> LightGBM ONNX -> calibrated outcome.
 import { textFeats, imageStats } from './features.js';
-import { clipPrep, photoScore } from './clip.js';
+import { clipPrep, photoScore, petProbs } from './clip.js';
 const ort = globalThis.ort;
 const CLIP_URL_DEFAULT = 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6b7c523703ae26e39be4b03774966f8571c7f523/onnx/vision_model_q4.onnx';
-let meta, ridge, adoption, clip;
+let meta, ridge, adoption, clip, gate;
 export async function loadCore(base = './model/') {
   ort.env.wasm.wasmPaths = new URL('./vendor/', import.meta.url).href; ort.env.wasm.numThreads = 1;
   [meta, ridge] = await Promise.all([fetch(base + 'adoption_meta.json').then((r) => r.json()), fetch(base + 'photo_ridge.json').then((r) => r.json())]);
@@ -16,6 +16,12 @@ export async function loadClip(src = CLIP_URL_DEFAULT) {
   return clip;
 }
 export const clipReady = () => !!clip;
+// Optional pet-photo gate: text embeddings used to tell pet photos from documents, blanks and other images.
+export async function loadGate(base = './model/') {
+  if (!gate) gate = await fetch(base + 'pet_gate.json').then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+  return gate;
+}
+export const getGate = () => gate || null;
 export async function decode(blob) {
   const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = new OffscreenCanvas(bmp.width, bmp.height), ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
@@ -25,12 +31,13 @@ export async function decode(blob) {
 export async function photoFeatures(blob) {
   const { bmp, rgba, W, H } = await decode(blob);
   const stats = imageStats(rgba, W, H);
-  let clipRidge = NaN;
+  let clipRidge = NaN, pet = null;   // pet: { dog, cat, pet } probabilities once CLIP and the gate are loaded
   if (clip) {
     const out = await clip.run({ pixel_values: new ort.Tensor('float32', clipPrep(rgba, W, H), [1, 3, 224, 224]) });
     clipRidge = photoScore(out.image_embeds.data, ridge);
+    if (gate) pet = petProbs(out.image_embeds.data, gate);
   }
-  return { bmp, stats, clipRidge };
+  return { bmp, stats, clipRidge, pet };
 }
 const TAB = ['Type', 'Age', 'Breed1', 'Breed2', 'Gender', 'Color1', 'Color2', 'Color3', 'MaturitySize', 'FurLength',
   'Vaccinated', 'Dewormed', 'Sterilized', 'Health', 'Quantity', 'Fee', 'State', 'VideoAmt', 'PhotoAmt'];
