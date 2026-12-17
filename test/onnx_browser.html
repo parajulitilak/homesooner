@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><body>
+<script src="/web/node_modules/onnxruntime-web/dist/ort.min.js"></script>
+<script>
+ort.env.wasm.wasmPaths = '/web/node_modules/onnxruntime-web/dist/';
+ort.env.wasm.numThreads = 1;
+window.run = async () => {
+  const t0 = performance.now();
+  const sess = await ort.InferenceSession.create('/models/adoption.onnx', { executionProviders: ['wasm'] });
+  const tLoad = performance.now() - t0;
+  const fx = await (await fetch('/data/onnx_fixtures.json')).json();
+  const n = fx.length, f = fx[0].x.length, buf = new Float32Array(n * f);
+  fx.forEach((r, i) => r.x.forEach((v, j) => { buf[i * f + j] = v === null ? NaN : v; }));
+  const t1 = performance.now();
+  const out = await sess.run({ input: new ort.Tensor('float32', buf, [n, f]) });
+  const tRun = performance.now() - t1;
+  const pred = out[sess.outputNames[0]].data;
+  let worst = 0; fx.forEach((r, i) => { worst = Math.max(worst, Math.abs(pred[i] - r.expect)); });
+  return { n, worst, tLoad, tRun };
+};
+window.ready = true;
+</script>

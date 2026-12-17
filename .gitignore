@@ -1,0 +1,14 @@
+data/raw
+data/*.json
+data/*.log
+data/image_stats.csv
+web/node_modules/
+__pycache__/
+*.pyc
+web/model/clip/
+test-results/
+models/clip/
+nb_out/
+data/*.npy
+data/*.csv
+deliverables/

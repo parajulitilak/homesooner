@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><body>
+<script src="/web/vendor/ort.wasm.min.js"></script>
+<script type="module">
+import * as P from '/web/predict.js';
+window.run = async (rows) => {
+  await P.loadCore('/web/model/'); await P.loadClip('/web/model/clip/vision_model_q4.onnx');
+  const res = [];
+  for (const r of rows) {
+    let cover = null;
+    if (r.hasPhoto) cover = await P.photoFeatures(await (await fetch(`/data/raw/petfinder-adoption-prediction/train_images/${r.listing.PetID}-1.jpg`)).blob());
+    const [s] = await P.score([P.vector(r.listing, cover)]);
+    res.push({ id: r.listing.PetID, s, clip: cover ? cover.clipRidge : null });
+  }
+  return res;
+};
+window.ready = true;
+</script>

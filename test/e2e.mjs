@@ -1,0 +1,12 @@
+import { createRequire } from 'module'; import fs from 'fs'; const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const ref = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const b = await chromium.launch({ args: ['--no-sandbox'] }); const p = await b.newPage();
+p.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+await p.goto('http://127.0.0.1:8765/test/e2e.html'); await p.waitForFunction(() => window.ready);
+const out = await p.evaluate((rows) => window.run(rows), ref); await b.close();
+let ds = 0, dc = 0;
+out.forEach((o, i) => { ds = Math.max(ds, Math.abs(o.s - ref[i].expect)); if (o.clip !== null) dc = Math.max(dc, Math.abs(o.clip - ref[i].clip)); });
+console.log(`end-to-end listings: ${out.length} (${ref.filter((r) => r.hasPhoto).length} with photos)`);
+console.log(`  CLIP photo score max abs diff: ${dc.toExponential(2)}`);
+console.log(`  final prediction  max abs diff: ${ds.toExponential(2)}`);

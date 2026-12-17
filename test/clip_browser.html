@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><body>
+<script src="/web/vendor/ort.wasm.min.js"></script>
+<script type="module">
+import { clipPrep } from '/web/clip.js';
+ort.env.wasm.wasmPaths = '/web/vendor/'; ort.env.wasm.numThreads = 1;
+window.run = async (ids, model) => {
+  const sess = await ort.InferenceSession.create('/web/model/clip/' + model, { executionProviders: ['wasm'] });
+  const out = {}; let tPrep = 0, tRun = 0;
+  for (const id of ids) {
+    const blob = await (await fetch(`/data/raw/petfinder-adoption-prediction/train_images/${id}-1.jpg`)).blob();
+    const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const c = new OffscreenCanvas(bmp.width, bmp.height), ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
+    let t = performance.now(); const x = clipPrep(ctx.getImageData(0, 0, bmp.width, bmp.height).data, bmp.width, bmp.height); tPrep += performance.now() - t;
+    let s = 0, s2 = 0; for (const v of x) { s += v; s2 += v * v; }
+    t = performance.now(); const r = await sess.run({ pixel_values: new ort.Tensor('float32', x, [1, 3, 224, 224]) }); tRun += performance.now() - t;
+    out[id] = { sum: s, sumsq: s2, emb: Array.from(r.image_embeds.data) };
+  }
+  return { out, msPrep: tPrep / ids.length, msRun: tRun / ids.length };
+};
+window.ready = true;
+</script>
