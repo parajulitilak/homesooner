@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeSooner — help every rescue animal get seen, and funded</title>
+<meta name="description" content="Free listing coach and fundraising cards for pet rescuers. Runs entirely on your device.">
+<meta property="og:title" content="HomeSooner: listing coach and long-stay fund for PetFinder.my">
+<meta property="og:description" content="Score a pet listing before posting, fix what matters most, pick the best cover photo, and make a fundraising card. Runs entirely in your browser.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%BE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/ort.wasm.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">🐾</span><div><h1>HomeSooner</h1><p>Help every rescue animal get seen — and funded.</p></div></div>
+  <p class="privacy">🔒 Runs entirely on your device. Photos are never uploaded.</p>
+</header>
+
+<main class="layout">
+  <section class="col inputs" aria-label="Listing details">
+    <div class="card">
+      <h2><span class="step">1</span> Photos</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="photos" accept="image/*" multiple>
+        <span><strong>Add photos</strong><br><small>Tap to choose, or drop them here. Up to 10.</small></span>
+      </label>
+      <div id="thumbs" class="thumbs"></div>
+      <p class="model-status" id="clipStatus"></p>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">2</span> About the pet</h2>
+      <form id="form" class="grid" autocomplete="off">
+        <fieldset class="full seg"><legend>Animal</legend>
+          <label><input type="radio" name="Type" value="1" checked> Dog</label>
+          <label><input type="radio" name="Type" value="2"> Cat</label>
+        </fieldset>
+        <label>Name<input name="Name" placeholder="e.g. Biscuit"></label>
+        <label>Age (months)<input name="Age" type="number" min="0" max="255" value="3"></label>
+        <label>Gender<select name="Gender"><option value="1">Male</option><option value="2">Female</option><option value="3">Mixed group</option></select></label>
+        <label>How many pets in this listing<input name="Quantity" type="number" min="1" max="20" value="1"></label>
+        <label class="full">Breed<select name="Breed1" id="breed1"></select></label>
+        <label class="full">Second breed (optional)<select name="Breed2" id="breed2"></select></label>
+        <label>Main colour<select name="Color1" class="color"></select></label>
+        <label>Second colour<select name="Color2" class="color opt"></select></label>
+        <label>Size when grown<select name="MaturitySize"><option value="1">Small</option><option value="2" selected>Medium</option><option value="3">Large</option><option value="4">Extra large</option><option value="0">Not sure</option></select></label>
+        <label>Fur length<select name="FurLength"><option value="1" selected>Short</option><option value="2">Medium</option><option value="3">Long</option><option value="0">Not sure</option></select></label>
+        <label>Vaccinated<select name="Vaccinated"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></label>
+        <label>Dewormed<select name="Dewormed"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></label>
+        <label>Spayed / neutered<select name="Sterilized"><option value="1">Yes</option><option value="2" selected>No</option><option value="3">Not sure</option></select></label>
+        <label>Health<select name="Health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
+        <label>Adoption fee (RM)<input name="Fee" type="number" min="0" value="0"></label>
+        <label>State<select name="State" id="state"></select></label>
+        <label>Videos in listing<input name="VideoAmt" type="number" min="0" max="10" value="0"></label>
+        <label class="full">Description
+          <textarea name="Description" rows="6" placeholder="Personality, habits, health, what kind of home would suit them…"></textarea>
+          <small class="hint" id="descHint"></small>
+        </label>
+      </form>
+    </div>
+  </section>
+
+  <section class="col results" aria-live="polite">
+    <div class="card score-card">
+      <h2><span class="step">3</span> How this listing is likely to do</h2>
+      <div id="loading" class="muted">Loading the model…</div>
+      <div id="score" hidden>
+        <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+        <p class="big"><span id="strength">–</span><small>Stronger than <b id="strengthPct">–</b> of past listings</small></p>
+        <ul class="outcomes">
+          <li><b id="p30">–</b> of similar listings were adopted within a month</li>
+          <li><b id="pNot">–</b> were still waiting after 100 days</li>
+        </ul>
+        <p class="pending" id="photoPending" hidden>Photo analysis is still loading — the score will update when it’s ready.</p>
+      </div>
+    </div>
+
+    <div class="card" id="fixCard" hidden>
+      <h2>What would help most</h2>
+      <ol id="fixes" class="fixes"></ol>
+      <p class="muted small" id="allFixes"></p>
+    </div>
+
+    <div class="card" id="coverCard" hidden>
+      <h2>Best cover photo</h2>
+      <p class="muted small">The first photo is what people see in search results. Compared across this pet’s own photos.</p>
+      <div id="coverRank" class="cover-rank"></div>
+    </div>
+
+    <div class="card fund">
+      <h2><span class="step">4</span> Long-stay fund</h2>
+      <p class="muted small">Pets who wait longer cost more to care for. Turn the expected wait into a clear, honest ask.</p>
+      <div class="grid">
+        <label>Your daily care cost (RM)<input id="dailyCost" type="number" min="1" value="10"><small class="hint">Food, litter, vet savings. Use your own figure.</small></label>
+        <label>Your donation link<input id="donateLink" type="url" placeholder="Your DuitNow / PayPal / bank page"><small class="hint">Money goes straight to you. HomeSooner never handles it.</small></label>
+      </div>
+      <p class="goal" id="goal">–</p>
+      <div class="actions">
+        <button id="makeCard" class="primary" disabled>Create campaign card</button>
+        <button id="copyText" disabled>Copy share text</button>
+      </div>
+      <canvas id="cardCanvas" width="1080" height="1350" hidden></canvas>
+      <img id="cardPreview" alt="Campaign card preview" hidden>
+      <a id="cardDownload" class="primary button" download="homesooner-card.png" hidden>Download card</a>
+    </div>
+
+    <p class="footnote">Predictions come from 14,993 past PetFinder.my listings and describe what tended to happen to similar listings — associations, not guarantees. They never judge an animal’s worth.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
