@@ -16,10 +16,11 @@ const MAX_PHOTOS = 10, TARGET_PHOTOS = 5, TARGET_WORDS = 90;
 // Training-set constants (14,993 listings). Medians of the photo features over listings that have a photo, and
 // the median out-of-fold CLIP photo score: the "Add photos" what-if for a listing with no photo uses a typical
 // photo instead of leaving the photo features empty.
-const TYPICAL_PHOTO = { img_aspect: 1, img_luma: 120.287, img_contrast: 55.989, img_colorful: 26.093, img_sharp: 21.059,
+let TYPICAL_PHOTO = { img_aspect: 1, img_luma: 120.287, img_contrast: 55.989, img_colorful: 26.093, img_sharp: 21.059,
   img_dark: 0.0904, img_bright: 0.0433, img_center_gain: -5.183, clip_ridge: 2.4949 };
 // 99th percentiles: a longer description is scored as if it were this long, so pasted padding earns nothing.
-const DESC_CAP = { desc_len: 1810, desc_words: 330, desc_sent: 24 };
+// Both sets of constants are replaced by the model's own metadata when it carries them (see init).
+let DESC_CAP = { desc_len: 1810, desc_words: 330, desc_sent: 24 };
 // Form limits: [min, max, whole numbers only, message].
 const LIMITS = {
   Age: [0, 240, true, 'Enter the age in whole months, from 0 to 240 (20 years).'],
@@ -34,19 +35,45 @@ const FUND_MIN_PNOT = 0.30;   // the other fund limits (daily cost, vet bill, da
 
 const S = { photos: [], coverPh: null, labels: null, meta: null, idx: null, ready: false, valid: true, last: null,
   clip: 'idle', clipOptIn: false, clipCached: false, clipError: '', pending: 0, fundOpened: false,
-  prominent: true, ownHost: null, touched: new Set(), card: null };
+  prominent: true, ownHost: null, touched: new Set(), card: null, current: null, noiseSd: 0, noiseUnit: 'photo', liteTypical: true };
+// A made-up pet for the "Try an example" button: details only, so the visitor adds their own photos.
+const EXAMPLE = { Type: '1', Name: 'Biscuit', Age: '30', Gender: '1', Quantity: '1', Breed1: '307', Breed2: '0', Color1: '2', Color2: '7',
+  MaturitySize: '2', FurLength: '1', Vaccinated: '1', Dewormed: '1', Sterilized: '2', Health: '1', Fee: '0', State: '41326', VideoAmt: '0', RescuerSize: '2',
+  Description: 'Biscuit was found near a market in Klang and has been with us for two months. He is calm, walks well on a lead and is good with other dogs.' };
 
 // ---------- setup ----------
 async function init() {
   S.labels = await fetch('./data/labels.json').then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
   fillSelects();
-  S.meta = await P.loadCore('./model/');
+  S.meta = await loadModel();
   S.idx = Object.fromEntries(S.meta.features.map((k, i) => [k, i]));
+  const num = (o) => (o && typeof o === 'object' && Object.values(o).every((x) => Number.isFinite(x)) ? o : null);
+  DESC_CAP = { ...DESC_CAP, ...num(S.meta.desc_cap) }; TYPICAL_PHOTO = { ...TYPICAL_PHOTO, ...num(S.meta.typical_photo) };
+  // Cover noise floor: how much one photo's score moves under harmless changes (mirror, resize, re-save). Absent: no floor.
+  S.noiseSd = Number.isFinite(S.meta.cover_noise_sd) && S.meta.cover_noise_sd > 0 ? S.meta.cover_noise_sd : 0;
+  S.noiseUnit = S.meta.cover_noise_unit === 'model' ? 'model' : 'photo';
+  // Without the CLIP photo score (lite mode, or CLIP failed), a listing that has photos is scored with the typical
+  // photo score, not an empty one: an empty score sends it down the path learned from listings with no photo at all,
+  // which overstated the wait (notebook section 5e). The training run can switch this off in the metadata.
+  S.liteTypical = S.meta.lite_typical_clip !== false;
   S.ready = true; $('#loading').hidden = true; $('#score').hidden = false;
   scheduleUpdate();
   S.clipCached = await clipIsCached();
   if (S.clip === 'idle' && liteMode() && !S.clipCached) S.clip = 'waiting';
   renderClipStatus();
+}
+// The models run in a background worker (ONNX Runtime's proxy), so the page keeps responding while photos are
+// analysed. One thread, so no cross-origin isolation headers are needed. If the worker cannot start, or with
+// ?worker=0, they run on the page as before.
+async function loadModel() {
+  const wasm = globalThis.ort.env.wasm;
+  if (params.get('worker') !== '0' && typeof Worker === 'function') {
+    wasm.proxy = true;
+    try { const m = await P.loadCore('./model/'); document.documentElement.dataset.worker = '1'; return m; }
+    catch (e) { console.warn('Background worker unavailable, running on the page instead.', e); wasm.proxy = false; }
+  }
+  document.documentElement.dataset.worker = '0';
+  return P.loadCore('./model/');
 }
 function opt(v, t) { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; }
 function fillSelects() {
@@ -81,7 +108,7 @@ function renderClipStatus(text) {
   const msg = {
     idle: S.clipCached ? 'Photo analysis is saved on this device and starts when you add a photo.'
       : 'Photo analysis (a 64 MB download, once) starts when you add your first photo.',
-    waiting: 'Data Saver is on, so photos get quick checks only. ',
+    waiting: navigator.connection?.saveData ? 'Data Saver is on, so photos get quick checks only. ' : 'On a slow connection, so photos get quick checks only. ',
     loading: 'Preparing photo analysis…',
     ready: '✓ Photo analysis ready. It is saved on this device, so it won’t download again.',
     failed: `Photo analysis unavailable (${S.clipError}). Scores use your details and simple photo checks. `,
@@ -132,6 +159,9 @@ async function clipBytes(useCache = true) {
   }
   throw err;
 }
+// While CLIP is loading, photo analysis waits for it, so each photo is decoded once (not once now and again later).
+const clipWaiters = [];
+const clipSettled = () => (S.clip === 'loading' ? new Promise((res) => clipWaiters.push(res)) : Promise.resolve());
 async function startClip() {
   S.clip = 'loading'; renderClipStatus(); refreshBusy();
   try {
@@ -145,7 +175,9 @@ async function startClip() {
     S.clip = 'ready'; S.clipCached = true;
   } catch (e) { S.clip = 'failed'; S.clipError = e.message || String(e); }
   renderClipStatus();
-  if (S.clip === 'ready') S.photos.forEach(queuePhoto);  // re-score photos analysed before the model was ready
+  if (S.clip !== 'ready') clipWaiters.splice(0).forEach((f) => f());
+  if (S.clip === 'ready') S.photos.filter((ph) => ph.feats && !Number.isFinite(ph.feats.clipRidge) && !ph.queued).forEach(queuePhoto);  // photos analysed before the model was ready
+  clipWaiters.splice(0).forEach((f) => f());
   refreshBusy(); scheduleUpdate();
 }
 
@@ -163,21 +195,22 @@ function addFiles(list) {
   const added = take.map((file) => ({ file, name: file.name || 'photo', url: URL.createObjectURL(file), feats: null }));
   S.photos.push(...added); clearCard();
   if (!S.photos.includes(S.coverPh)) S.coverPh = S.photos[0];
-  renderThumbs(); ensureClip();
+  renderThumbs(); ensureClip(); $('#exampleNote').hidden = true;
   added.forEach(queuePhoto);
   scheduleUpdate();
 }
 let photoChain = Promise.resolve();
 function queuePhoto(ph) {
-  S.pending++; refreshBusy();
+  S.pending++; ph.queued = true; refreshBusy();
   photoChain = photoChain.then(async () => {
-    try { await analysePhoto(ph); } catch (e) { console.error(e); }
-    finally { S.pending--; refreshBusy(); scheduleUpdate(); }
+    try { await clipSettled(); await analysePhoto(ph); } catch (e) { console.error(e); }
+    finally { S.pending--; ph.queued = false; if (S.current === ph) S.current = null; refreshBusy(); scheduleUpdate(); }
   });
 }
 async function analysePhoto(ph) {
   if (!S.photos.includes(ph)) return;                                        // removed while waiting
   if (ph.feats && (Number.isFinite(ph.feats.clipRidge) || !P.clipReady())) return;  // nothing new to compute
+  S.current = ph; refreshBusy();
   let f;
   try { f = await P.photoFeatures(ph.file); } catch (e) {
     const unreadable = await P.decode(ph.file).then((d) => { d.bmp.close?.(); return false; }, () => true);
@@ -207,9 +240,15 @@ function photoFailed(ph) {
   const heic = /\.hei[cf]$/i.test(ph.name) || /hei[cf]/i.test(ph.file.type || '');
   addPhotoMsg(`Couldn’t read “${ph.name}”. ${heic ? 'HEIC photos need converting: export it as JPEG' : 'Please save it as JPEG or PNG'} and add it again.`);
 }
+// Free a photo's address only once no thumbnail is still reading it; revoking it mid-load fails that load.
+function releaseUrl(ph) {
+  const img = ph.img, free = () => URL.revokeObjectURL(ph.url);
+  if (!img || img.complete) { free(); return; }
+  img.addEventListener('load', free, { once: true }); img.addEventListener('error', free, { once: true });
+}
 function removePhoto(ph) {
   const i = S.photos.indexOf(ph); if (i < 0) return;
-  URL.revokeObjectURL(ph.url); ph.feats?.bmp?.close?.(); S.photos.splice(i, 1); clearCard();
+  releaseUrl(ph); ph.feats?.bmp?.close?.(); S.photos.splice(i, 1); clearCard();
   if (S.coverPh === ph) S.coverPh = S.photos[0] || null;
   renderThumbs(); scheduleUpdate();
 }
@@ -220,8 +259,10 @@ function renderThumbs(focusPh = null) {
   S.photos.forEach((ph, i) => {
     const cover = ph === S.coverPh, d = document.createElement('div');
     d.className = 'thumb' + (cover ? ' cover' : '') + (ph.feats ? '' : ' busy');
-    d.innerHTML = `<img tabindex="0" role="button">${cover ? '<span class="tag">Cover</span>' : ''}<button type="button" class="rm" title="Remove"><span aria-hidden="true">×</span></button>`;
-    const img = d.querySelector('img'); img.src = ph.url; img.alt = `Photo ${i + 1}`;
+    d.innerHTML = `${cover ? '<span class="tag">Cover</span>' : ''}<button type="button" class="rm" title="Remove"><span aria-hidden="true">×</span></button>`;
+    // one <img> per photo, reused on every redraw, so no stale copy is still loading when a photo is removed
+    let img = ph.img; if (!img) { img = ph.img = document.createElement('img'); img.tabIndex = 0; img.setAttribute('role', 'button'); img.src = ph.url; }
+    d.prepend(img); img.alt = `Photo ${i + 1}`;
     img.setAttribute('aria-pressed', String(cover)); img.setAttribute('aria-label', cover ? `Photo ${i + 1}, the cover` : `Use photo ${i + 1} as the cover`);
     onActivate(img, (kb) => setCover(ph, kb));
     const rm = d.querySelector('.rm'); rm.setAttribute('aria-label', `Remove photo ${i + 1}`);
@@ -252,11 +293,21 @@ function refreshBusy() {
   const busy = S.pending > 0 || S.clip === 'loading' || !!updating || !!timer;
   document.documentElement.dataset.busy = busy ? '1' : '0';
   $('#thumbs').setAttribute('aria-busy', String(S.pending > 0));
-  const pend = $('#photoPending');
+  const pend = $('#photoPending'), prog = $('#photoProgress'), at = S.photos.indexOf(S.current) + 1;
+  const working = S.photos.length > 0 && S.clip !== 'loading' && S.pending > 0;
+  const text = at > 0 ? `Analysing photo ${at} of ${S.photos.length}…` : 'Analysing photos…';
   pend.hidden = !S.photos.length || !(S.clip === 'loading' || S.pending > 0);
-  pend.textContent = S.clip === 'loading' ? 'Photo analysis is still loading — the score will update when it’s ready.'
-    : `Analysing photos (${S.pending} left)…`;
+  pend.textContent = S.clip === 'loading' ? 'Photo analysis is still loading — the score will update when it’s ready.' : text;
+  prog.hidden = !working; if (working && prog.textContent !== text) prog.textContent = text;
 }
+$('#tryExample').onclick = async () => {
+  const form = $('#form');
+  form.querySelector(`[name=Type][value="${EXAMPLE.Type}"]`).checked = true; fillBreeds();
+  for (const [k, v] of Object.entries(EXAMPLE)) if (k !== 'Type') form.elements[k].value = v;
+  clearCard(); await flush();
+  const note = $('#exampleNote'); note.hidden = false;
+  note.textContent = `Example details filled in for ${EXAMPLE.Name}, a made-up pet. Add your own photos to see photo advice: the example has none${S.photos.length ? ', and the photos already here were kept' : ''}.`;
+};
 $('#form').addEventListener('input', (e) => { if (e.target.name === 'Type') fillBreeds(); clearCard(); debounce(150); });
 $('#form').addEventListener('change', () => debounce(50));
 
@@ -282,9 +333,11 @@ function countWords(t) {   // real words for the hint, including Chinese, Japane
 }
 function withPhoto(v, feats) {   // same as P.vector(L, feats) without recomputing the text features
   const u = Float32Array.from(v), I = S.idx;
-  if (feats) { for (const [k, x] of Object.entries(feats.stats)) u[I[k]] = x; u[I.clip_ridge] = feats.clipRidge; }
+  if (feats) { for (const [k, x] of Object.entries(feats.stats)) u[I[k]] = x; u[I.clip_ridge] = photoScoreOf(feats); }
   return u;
 }
+// The photo's CLIP score, or in lite mode (no CLIP score) the typical training photo score.
+const photoScoreOf = (feats) => (Number.isFinite(feats.clipRidge) || !S.liteTypical ? feats.clipRidge : TYPICAL_PHOTO.clip_ridge);
 // A photo that clearly shows the other species than the listing says (only when one is 10 times likelier).
 function renderSpeciesNote(type, have) {
   const gate = P.getGate(), r = gate?.species_ratio || 10, odd = [];
@@ -300,17 +353,19 @@ async function update() {
   const I = S.idx, have = S.photos.filter((p) => p.feats);
   const coverPh = S.coverPh?.feats ? S.coverPh : have[0];
   const v0 = P.vector(L, coverPh ? coverPh.feats : null);
+  if (coverPh) v0[I.clip_ridge] = photoScoreOf(coverPh.feats);
+  const lite = have.length > 0 && !have.every((ph) => Number.isFinite(ph.feats.clipRidge));   // scored without photo analysis
   const longDesc = v0[I.desc_len] > DESC_CAP.desc_len || v0[I.desc_words] > DESC_CAP.desc_words;
   for (const [k, cap] of Object.entries(DESC_CAP)) v0[I[k]] = Math.min(v0[I[k]], cap);
   const desc = String(L.Description || ''), empty = !desc.trim(), words = countWords(desc);
-  $('#descHint').textContent = `${words.toLocaleString()} word${words === 1 ? '' : 's'}` + (longDesc ? ' · plenty: beyond about 330 words, extra length no longer changes the score' : '');
+  $('#descHint').textContent = `${words.toLocaleString()} word${words === 1 ? '' : 's'}` + (longDesc ? ` · plenty: beyond about ${DESC_CAP.desc_words} words, extra length no longer changes the score` : '');
 
   // candidate fixes, each a modified copy of the feature vector
   const fixes = [], mod = (fn) => { const v = Float32Array.from(v0); fn(v); return v; };
   if (S.photos.length < TARGET_PHOTOS) {
     const n = TARGET_PHOTOS - S.photos.length;
     // no analysed photo yet: imagine typical photos (with a CLIP score only if this device will compute one)
-    const fill = coverPh ? [] : Object.entries(TYPICAL_PHOTO).filter(([k]) => k !== 'clip_ridge' || !['waiting', 'failed'].includes(S.clip));
+    const fill = coverPh ? [] : Object.entries(TYPICAL_PHOTO).filter(([k]) => k !== 'clip_ridge' || S.liteTypical || !['waiting', 'failed'].includes(S.clip));
     fixes.push({ key: 'photos', always: S.photos.length === 0, title: `Add ${n}${S.photos.length ? ' more' : ''} photo${n > 1 ? 's' : ''}`,
       why: 'Show their face, full body, and personality — playing, resting, with people.',
       apply: (v) => { v[I.PhotoAmt] = TARGET_PHOTOS; for (const [k, x] of fill) v[I[k]] = x; } });
@@ -325,10 +380,21 @@ async function update() {
   // score: current, each photo as cover, each fix
   const coverVecs = have.length > 1 ? have.map((ph) => withPhoto(v0, ph.feats)) : [];
   const fixVecs = fixes.map((f) => mod(f.apply));
-  const scores = await P.score([v0, ...coverVecs, ...fixVecs]);
-  const s0 = scores[0], coverS = scores.slice(1, 1 + coverVecs.length), fixS = scores.slice(1 + coverVecs.length);
-  let bestCover = -1;
-  if (coverS.length) { const b = coverS.indexOf(Math.min(...coverS)); if (have[b] !== coverPh && P.strength(coverS[b]) - P.strength(s0) >= 1) bestCover = b; }
+  // The fund goal never rests on the self-reported listings count: it uses the lower of the estimates with and without it.
+  const answered = Number.isFinite(v0[I.rescuer_size]), vBlank = answered ? mod((v) => { v[I.rescuer_size] = NaN; }) : null;
+  const scores = await P.score([v0, ...coverVecs, ...fixVecs, ...(vBlank ? [vBlank] : [])]);
+  const s0 = scores[0], coverS = scores.slice(1, 1 + coverVecs.length), fixS = scores.slice(1 + coverVecs.length, 1 + coverVecs.length + fixVecs.length);
+  const sBlank = vBlank ? scores.at(-1) : null;
+  // Covers closer to the best one than twice the noise floor count as equally good ("any of these work"). The gap is
+  // measured in the floor's own unit (the photo score, or the whole model's score) and in either direction: a photo far
+  // from the best one on the photo score is a real difference even when other photo features pull its total the other way.
+  let bestCover = -1, curI = -1; const tied = new Set();
+  if (coverS.length) {
+    const b = coverS.indexOf(Math.min(...coverS)), gap = (i) => Math.abs(S.noiseUnit === 'model' ? coverS[i] - coverS[b] : have[i].feats.clipRidge - have[b].feats.clipRidge);
+    curI = have.indexOf(coverPh);
+    have.forEach((_, i) => { if (i === b || (S.noiseSd > 0 && !(gap(i) >= 2 * S.noiseSd))) tied.add(i); });
+    if (!lite && !tied.has(curI) && P.strength(coverS[b]) - P.strength(s0) >= 1) bestCover = b;
+  }
 
   // render score
   const st = P.strength(s0), out = P.outcome(s0);
@@ -336,10 +402,18 @@ async function update() {
   $('#miniStrength').textContent = st; $('#miniNot').textContent = pct(out.pNot100); $('#miniScore').classList.remove('stale');
   renderSpeciesNote(Number(L.Type), have);
   $('#p30').textContent = pct(out.p30); $('#pNot').textContent = pct(out.pNot100);
+  const liteQ = S.meta.lite_cv_qwk, fullQ = S.meta.cv_qwk, qs = Number.isFinite(liteQ) && Number.isFinite(fullQ) ? ` (agreement with real outcomes, QWK: ${liteQ.toFixed(2)} without it, ${fullQ.toFixed(2)} with it)` : '';
+  $('#liteNote').hidden = !lite;
+  if (lite) $('#liteNote').textContent = `Estimate without photo analysis, so it is less accurate${qs}. Your photos count as typical photos until photo analysis runs.`;
+  // the same pet scores differently with each photo as the cover: say so, with the range
+  const covSt = coverS.map((s) => P.strength(s)), lo = Math.min(...covSt), hi = Math.max(...covSt), range = $('#coverRange');
+  range.hidden = lite || !(covSt.length > 1 && hi > lo);   // without photo analysis the range rests on pixel checks only
+  if (!range.hidden) range.textContent = `The cover photo changes this number: from ${lo} to ${hi} across your ${covSt.length} photos, shown here for photo ${S.photos.indexOf(coverPh) + 1}. `
+    + 'That reflects which kinds of cover went with faster adoption across other listings. It is a hint about the photo, not a change in the pet.';
 
   // render fixes; "doing all of these" combines only the fixes that are shown
   const rows = fixes.map((f, i) => ({ ...f, gain: P.strength(fixS[i]) - st }));
-  if (bestCover >= 0) rows.push({ key: 'cover', title: `Use photo ${S.photos.indexOf(have[bestCover]) + 1} as the cover`, why: 'Compared with this pet’s other photos — see below.', gain: P.strength(coverS[bestCover]) - st, base: coverVecs[bestCover] });
+  if (bestCover >= 0) rows.push({ key: 'cover', title: `Use photo ${[...tied].map((i) => S.photos.indexOf(have[i]) + 1).sort((a, b) => a - b).join(' or ')} as the cover`, why: 'Compared with this pet’s other photos — see below.', gain: P.strength(coverS[bestCover]) - st, base: coverVecs[bestCover] });
   const shown = rows.filter((r) => r.gain >= 1 || r.always).sort((a, b) => b.gain - a.gain);
   let stAll = st;
   if (shown.length > 1) {
@@ -354,16 +428,27 @@ async function update() {
   // render cover ranking (same pet's photos only: age and breed held constant)
   $('#coverCard').hidden = coverS.length < 2 || !P.clipReady();
   if (coverS.length > 1) {
-    const order = coverS.map((s, i) => [s, i]).sort((a, b) => a[0] - b[0]); let refocus = null;
-    $('#coverRank').replaceChildren(...order.map(([s, i], r) => { const f = document.createElement('figure'); if (r === 0) f.className = 'best';
-      const n = S.photos.indexOf(have[i]) + 1; f.tabIndex = 0; f.setAttribute('role', 'button'); f.title = 'Use as cover';
-      f.setAttribute('aria-label', `Use photo ${n} as the cover (${r === 0 ? 'best cover, ' : ''}strength ${P.strength(s)})`);
-      f.innerHTML = '<img alt=""><figcaption></figcaption>'; f.querySelector('img').src = have[i].url;
-      f.querySelector('figcaption').textContent = `${r === 0 ? 'Best cover' : `#${r + 1}`} · ${P.strength(s)}`;
+    const order = coverS.map((s, i) => [s, i]).sort((a, b) => (tied.has(b[1]) - tied.has(a[1])) || a[0] - b[0]); let refocus = null;
+    const many = tied.size > 1, nums = (set) => [...set].map((i) => S.photos.indexOf(have[i]) + 1).sort((a, b) => a - b);
+    const listed = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : String(a[0]));
+    $('#coverRank').replaceChildren(...order.map(([s, i], r) => { const f = document.createElement('figure'), top = tied.has(i); if (top) f.className = 'best';
+      const n = S.photos.indexOf(have[i]) + 1, tag = top ? (many ? 'Works well' : 'Best cover') : `#${r + 1}`; f.tabIndex = 0; f.setAttribute('role', 'button'); f.title = 'Use as cover';
+      f.setAttribute('aria-label', `Use photo ${n} as the cover (${top ? `${tag.toLowerCase()}, ` : ''}strength ${P.strength(s)})`);
+      f.innerHTML = '<img alt=""><figcaption></figcaption>'; if (S.photos.includes(have[i])) f.querySelector('img').src = have[i].url;   // skip a photo removed meanwhile
+      f.querySelector('figcaption').textContent = `${tag} · ${P.strength(s)}`;
       onActivate(f, (kb) => setCover(have[i], kb, true)); if (have[i] === S.focusRank) refocus = f; return f; }));
     if (refocus) { S.focusRank = null; refocus.focus(); }
+    // with a noise floor: say when the photos are too close to call instead of recommending a swap
+    const note = $('#coverNote'), all = tied.size === have.length; note.hidden = !S.noiseSd;
+    $('#coverTitle').textContent = S.noiseSd && many ? (all ? 'Cover photo: any of these work' : 'Cover photo: several work equally well') : 'Best cover photo';
+    const why = 'when the same photo is mirrored, resized or saved again';
+    if (S.noiseSd) note.textContent = many
+      ? `${all ? 'Any of these work as the cover.' : `Photos ${listed(nums(tied))} work equally well as the cover.`} The gaps between them are smaller than the photo score moves ${why}, so the order among them means nothing.`
+        + (tied.has(curI) ? ' Your current cover is one of them, so there is no need to swap.' : ' Your current cover scores clearly lower, so one of them would be a better first photo.')
+      : (tied.has(curI) ? 'Your current cover is clearly the strongest of these photos.' : `Photo ${nums(tied)[0]} is clearly stronger than your current cover: the gap is larger than the photo score moves ${why}.`);
   }
-  S.last = { L, s0, out };
+  const outB = sBlank === null ? null : P.outcome(sBlank);
+  S.last = { L, s0, out, fundOut: outB && outB.minDays < out.minDays ? outB : out, rsLowered: !!outB && outB.minDays < out.minDays };
   renderFund();
 }
 
@@ -399,7 +484,7 @@ function fundState() {
   f.link = checkLink($('#donateLink').value);
   f.confirmed = f.link.level !== 'unknown' || S.ownHost === f.link.host;
   f.qty = last ? Math.max(1, Number(last.L.Quantity) || 1) : 1;
-  f.days = last ? Math.min(MAX_DAYS, Math.max(1, Math.round(last.out.minDays))) : 0;
+  f.days = last ? Math.min(MAX_DAYS, Math.max(1, Math.round(last.fundOut.minDays))) : 0;
   f.care = last && !f.costErr ? careGoal(f.days, cost, f.qty) : 0;
   f.total = f.care + f.vet;
   if (!f.raisedErr && f.total > 0 && f.raised > RAISED_X * f.total) { f.raisedErr = `“Raised so far” can be at most ${RAISED_X} times the goal (${money(RAISED_X * f.total)}).`; f.raised = 0; }
@@ -437,6 +522,7 @@ function renderFund() {
     const care = `${f.days} days × ${money(f.cost)} a day${f.qty > 1 ? ` × ${f.qty} pets` : ''}`;
     g.append('Expected time in care: ', b(`at least ~${f.days} days`), ' → suggested goal ', b(money(f.total)));
     g.append(f.vet ? ` (care ${money(f.care)}: ${care}; plus a one-off vet bill of ${money(f.vet)})` : ` (${care})`);
+    if (last.rsLowered) g.append('. The days leave out your listings-count answer, which would have raised the goal.');
   } else g.textContent = '–';
   $('#fundMsg').textContent = f.ready ? '' : f.problems.length ? `To create the card: ${f.problems.join('; ')}.` : '';
   $('#makeCard').disabled = $('#copyText').disabled = $('#makeThanks').disabled = !f.ready;
@@ -582,10 +668,13 @@ async function makeCard(adopted) {
   const fileName = `homesooner-${name.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'card'}${adopted ? '-adopted' : ''}.png`;
   const a = $('#cardDownload'); a.href = png; a.download = fileName; a.hidden = false;
   const cl = $('#campaignLink'); cl.href = url; cl.hidden = false; $('#cardStale').hidden = true;
+  $('#copyText').textContent = adopted ? 'Copy thank-you text' : 'Copy share text';
+  // The card counts as shown from here, so an edit made while the file below is still being written takes it down.
+  const card = S.card = { adopted, file: null, url, title: adopted ? `${upFirst(name)}: adopted, thank you` : `Help ${name}` };
   // keep the card as a file for the phone's share sheet (WhatsApp, Facebook, …), where the browser offers one
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
-  const file = blob && typeof File === 'function' ? new File([blob], fileName, { type: 'image/png' }) : null;
-  S.card = { adopted, file, url, title: adopted ? `${upFirst(name)}: adopted, thank you` : `Help ${name}` };
+  if (S.card !== card) return;   // taken down meanwhile
+  const file = card.file = blob && typeof File === 'function' ? new File([blob], fileName, { type: 'image/png' }) : null;
   let canShare = false; try { canShare = !!file && !!navigator.canShare && navigator.canShare({ files: [file] }); } catch { /* not supported */ }
   $('#shareCard').hidden = !canShare;
   $('#copyText').textContent = adopted ? 'Copy thank-you text' : 'Copy share text';

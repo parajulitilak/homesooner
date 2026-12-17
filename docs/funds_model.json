@@ -136,21 +136,21 @@
   "slow_bands": [
    {
     "band": 8,
-    "p_not100": 0.43562374916611074,
-    "days": 62,
-    "goal": 620
+    "p_not100": 0.4373054690973766,
+    "days": 61,
+    "goal": 610
    },
    {
     "band": 9,
-    "p_not100": 0.524349566377585,
-    "days": 68,
-    "goal": 680
+    "p_not100": 0.5406847487772344,
+    "days": 69,
+    "goal": 690
    },
    {
     "band": 10,
-    "p_not100": 0.674,
-    "days": 79,
-    "goal": 790
+    "p_not100": 0.6880835927078701,
+    "days": 80,
+    "goal": 800
    }
   ],
   "s": 0.3,
@@ -204,18 +204,18 @@
    }
   ],
   "costs": {
-   "new_gb": 80.681146,
+   "new_gb": 80.731138,
    "returning_gb": 0.0,
    "donor_visits": 20.4435,
    "donor_gb": 0.01022175,
    "actual_usd": 0.0,
-   "paid_new_usd": 6.85876625875,
-   "paid_new_usd_apac": 9.68296413,
+   "paid_new_usd": 6.863015578750001,
+   "paid_new_usd_apac": 9.68896317,
    "paid_returning_usd": 0.00086884875,
-   "pages_new_users_per_month": 5869.134269828048
+   "pages_new_users_per_month": 5851.9640361698175
   },
-  "cost_rm_worst": 28.62986211727425,
-  "ratio_p50": 4.405472612351744,
+  "cost_rm_worst": 28.647599628818252,
+  "ratio_p50": 4.402744910124303,
   "p_funds_gt_cost": 0.9794
  }
 }

@@ -1,6 +1,6 @@
 // Inference engine: photo -> (stats, CLIP q4 -> ridge) + listing -> LightGBM ONNX -> calibrated outcome.
 import { textFeats, imageStats } from './features.js';
-import { clipPrep, photoScore, petProbs } from './clip.js';
+import { clipPrep, photoScore, petProbs, mirrorCHW, ttaEmbed } from './clip.js';
 const ort = globalThis.ort;
 const CLIP_URL_DEFAULT = 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6b7c523703ae26e39be4b03774966f8571c7f523/onnx/vision_model_q4.onnx';
 let meta, ridge, adoption, clip, gate;
@@ -33,9 +33,13 @@ export async function photoFeatures(blob) {
   const stats = imageStats(rgba, W, H);
   let clipRidge = NaN, pet = null;   // pet: { dog, cat, pet } probabilities once CLIP and the gate are loaded
   if (clip) {
-    const out = await clip.run({ pixel_values: new ort.Tensor('float32', clipPrep(rgba, W, H), [1, 3, 224, 224]) });
-    clipRidge = photoScore(out.image_embeds.data, ridge);
-    if (gate) pet = petProbs(out.image_embeds.data, gate);
+    // With mirror TTA (meta.clip_tta) the photo and its mirror image run as one batch of two.
+    const x = clipPrep(rgba, W, H), tta = !!meta?.clip_tta, n = tta ? 2 : 1;
+    let buf = x; if (tta) { buf = new Float32Array(2 * x.length); buf.set(x); buf.set(mirrorCHW(x), x.length); }
+    const out = await clip.run({ pixel_values: new ort.Tensor('float32', buf, [n, 3, 224, 224]) });
+    const all = out.image_embeds.data, d = all.length / n, e0 = all.subarray(0, d);
+    clipRidge = photoScore(tta ? ttaEmbed(e0, all.subarray(d)) : e0, ridge);
+    if (gate) pet = petProbs(e0, gate);   // the pet-photo gate was measured on the photo as uploaded
   }
   return { bmp, stats, clipRidge, pet };
 }
@@ -47,6 +51,9 @@ export function vector(listing, cover) {
   for (const k of TAB) f[k] = Number(listing[k]);
   Object.assign(f, textFeats(listing.Description, listing.Name));
   f.fee_free = Number(listing.Fee) === 0 ? 1 : 0; f.age_years = Number(listing.Age) / 12;
+  // Optional "How many pets have you listed this year?": 1 = just this one, 2 = 2-5, 3 = 6-50, 4 = more than 50.
+  // Blank or anything else -> NaN, the "not answered" path the model was trained with.
+  const rs = Number(listing.RescuerSize); f.rescuer_size = [1, 2, 3, 4].includes(rs) ? rs : NaN;
   if (cover) { Object.assign(f, cover.stats); f.clip_ridge = cover.clipRidge; }
   return Float32Array.from(meta.features, (k) => (k in f ? f[k] : NaN));
 }

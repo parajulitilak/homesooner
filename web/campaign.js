@@ -356,10 +356,11 @@ $('#upApply').onclick = () => {
   notice = 'The link was updated. Share the new link so donors see the change.';
   location.hash = next;   // re-renders through the hashchange event
 };
-$('#showExample').onclick = () => {
-  location.hash = encodeCampaign({ name: 'Momo', species: 'cat', days: 68, goal: 680, dailyCost: 10, link: '', listingId: 'DEMO-0001', raised: 240,
-    created: new Date().toISOString().slice(0, 10), demo: 1 });
-};
+const exampleHash = () => encodeCampaign({ name: 'Momo', species: 'cat', days: 68, goal: 680, dailyCost: 10, link: '', listingId: 'DEMO-0001', raised: 240,
+  created: new Date().toISOString().slice(0, 10), demo: 1 });
+$('#showExample').onclick = () => { location.hash = exampleHash(); };
+// "campaign.html#example" (the main page's link) opens the example directly
+if (location.hash === '#example') history.replaceState(null, '', `#${exampleHash()}`);
 window.addEventListener('hashchange', render);
 render();
 document.documentElement.dataset.ready = '1';

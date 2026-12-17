@@ -1,0 +1,837 @@
+{
+ "grant_days": 60,
+ "base_rate_long_stay": 0.2799306342960048,
+ "budgets": {
+  "0.05": {
+   "model": {
+    "share_rm_to_long_stay": {
+     "value": 0.6627,
+     "ci95": [
+      0.613,
+      0.7037
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.86,
+     "ci95": [
+      0.8366,
+      0.8807
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 2581.1379,
+     "ci95": [
+      2509.5302,
+      2642.7018
+     ]
+    }
+   },
+   "age": {
+    "share_rm_to_long_stay": {
+     "value": 0.324,
+     "ci95": [
+      0.2807,
+      0.3687
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6502,
+     "ci95": [
+      0.6082,
+      0.6741
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 1951.5107,
+     "ci95": [
+      1824.7123,
+      2022.4006
+     ]
+    }
+   },
+   "random": {
+    "share_rm_to_long_stay": {
+     "value": 0.28,
+     "ci95": [
+      0.2413,
+      0.3205
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6159,
+     "ci95": [
+      0.5631,
+      0.6274
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 1848.596,
+     "ci95": [
+      1689.9427,
+      1882.0188
+     ]
+    }
+   },
+   "oracle": {
+    "share_rm_to_long_stay": {
+     "value": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 3001.4007,
+     "ci95": [
+      2998.0828,
+      3001.879
+     ]
+    }
+   },
+   "model_minus_age": {
+    "share_rm_to_long_stay": {
+     "value": 0.3387,
+     "ci95": [
+      0.2797,
+      0.3923
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.2098,
+     "ci95": [
+      0.1801,
+      0.2574
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 629.6272,
+     "ci95": [
+      540.2469,
+      772.1981
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   },
+   "model_minus_random": {
+    "share_rm_to_long_stay": {
+     "value": 0.3827,
+     "ci95": [
+      0.326,
+      0.4321
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.2441,
+     "ci95": [
+      0.2246,
+      0.302
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 732.5419,
+     "ci95": [
+      674.3771,
+      906.005
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   }
+  },
+  "0.10": {
+   "model": {
+    "share_rm_to_long_stay": {
+     "value": 0.6865,
+     "ci95": [
+      0.6549,
+      0.7155
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.8697,
+     "ci95": [
+      0.8513,
+      0.8853
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 5217.3681,
+     "ci95": [
+      5107.3776,
+      5313.0125
+     ]
+    }
+   },
+   "age": {
+    "share_rm_to_long_stay": {
+     "value": 0.3689,
+     "ci95": [
+      0.3363,
+      0.4095
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6572,
+     "ci95": [
+      0.6334,
+      0.6821
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 3942.6399,
+     "ci95": [
+      3799.9019,
+      4093.5006
+     ]
+    }
+   },
+   "random": {
+    "share_rm_to_long_stay": {
+     "value": 0.2789,
+     "ci95": [
+      0.2478,
+      0.3127
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6077,
+     "ci95": [
+      0.5718,
+      0.6185
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 3645.3678,
+     "ci95": [
+      3431.0003,
+      3710.8252
+     ]
+    }
+   },
+   "oracle": {
+    "share_rm_to_long_stay": {
+     "value": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 5998.7994,
+     "ci95": [
+      5998.0111,
+      6001.9773
+     ]
+    }
+   },
+   "model_minus_age": {
+    "share_rm_to_long_stay": {
+     "value": 0.3175,
+     "ci95": [
+      0.2743,
+      0.3548
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.2125,
+     "ci95": [
+      0.185,
+      0.239
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 1274.7282,
+     "ci95": [
+      1110.4051,
+      1433.4587
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   },
+   "model_minus_random": {
+    "share_rm_to_long_stay": {
+     "value": 0.4076,
+     "ci95": [
+      0.3742,
+      0.441
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.2621,
+     "ci95": [
+      0.2487,
+      0.3011
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 1572.0003,
+     "ci95": [
+      1492.2454,
+      1806.6861
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   }
+  },
+  "0.20": {
+   "model": {
+    "share_rm_to_long_stay": {
+     "value": 0.6102,
+     "ci95": [
+      0.576,
+      0.6379
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.8303,
+     "ci95": [
+      0.8122,
+      0.8427
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 9964.5168,
+     "ci95": [
+      9746.1819,
+      10110.7728
+     ]
+    }
+   },
+   "age": {
+    "share_rm_to_long_stay": {
+     "value": 0.4045,
+     "ci95": [
+      0.3753,
+      0.4299
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6804,
+     "ci95": [
+      0.6566,
+      0.6935
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 8165.6106,
+     "ci95": [
+      7879.8086,
+      8321.4842
+     ]
+    }
+   },
+   "random": {
+    "share_rm_to_long_stay": {
+     "value": 0.2804,
+     "ci95": [
+      0.2537,
+      0.3094
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6111,
+     "ci95": [
+      0.5778,
+      0.615
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 7334.2226,
+     "ci95": [
+      6933.188,
+      7379.9206
+     ]
+    }
+   },
+   "oracle": {
+    "share_rm_to_long_stay": {
+     "value": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 12001.6007,
+     "ci95": [
+      11998.3095,
+      12001.7091
+     ]
+    }
+   },
+   "model_minus_age": {
+    "share_rm_to_long_stay": {
+     "value": 0.2057,
+     "ci95": [
+      0.1788,
+      0.2349
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.1499,
+     "ci95": [
+      0.1344,
+      0.1707
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 1798.9062,
+     "ci95": [
+      1612.9799,
+      2048.8349
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   },
+   "model_minus_random": {
+    "share_rm_to_long_stay": {
+     "value": 0.3298,
+     "ci95": [
+      0.305,
+      0.351
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.2192,
+     "ci95": [
+      0.2104,
+      0.2531
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 2630.2941,
+     "ci95": [
+      2524.6239,
+      3037.0247
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   }
+  },
+  "0.30": {
+   "model": {
+    "share_rm_to_long_stay": {
+     "value": 0.5567,
+     "ci95": [
+      0.5197,
+      0.5861
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.797,
+     "ci95": [
+      0.779,
+      0.8116
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 14346.0281,
+     "ci95": [
+      14021.8938,
+      14608.7407
+     ]
+    }
+   },
+   "age": {
+    "share_rm_to_long_stay": {
+     "value": 0.4108,
+     "ci95": [
+      0.3859,
+      0.4369
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6861,
+     "ci95": [
+      0.6693,
+      0.7005
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 12350.0967,
+     "ci95": [
+      12048.2856,
+      12608.2908
+     ]
+    }
+   },
+   "random": {
+    "share_rm_to_long_stay": {
+     "value": 0.2755,
+     "ci95": [
+      0.2547,
+      0.3068
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.6032,
+     "ci95": [
+      0.579,
+      0.6121
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 10858.7341,
+     "ci95": [
+      10422.9454,
+      11017.9467
+     ]
+    }
+   },
+   "oracle": {
+    "share_rm_to_long_stay": {
+     "value": 0.9331,
+     "ci95": [
+      0.854,
+      1.0
+     ]
+    },
+    "share_of_grant_days_used": {
+     "value": 0.9649,
+     "ci95": [
+      0.9197,
+      1.0
+     ]
+    },
+    "care_days_per_1000_listed": {
+     "value": 17369.239,
+     "ci95": [
+      16553.047,
+      18000.4276
+     ]
+    }
+   },
+   "model_minus_age": {
+    "share_rm_to_long_stay": {
+     "value": 0.1458,
+     "ci95": [
+      0.1198,
+      0.1685
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.1109,
+     "ci95": [
+      0.0951,
+      0.1262
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 1995.9314,
+     "ci95": [
+      1711.1112,
+      2272.1749
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   },
+   "model_minus_random": {
+    "share_rm_to_long_stay": {
+     "value": 0.2812,
+     "ci95": [
+      0.2551,
+      0.293
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "share_of_grant_days_used": {
+     "value": 0.1937,
+     "ci95": [
+      0.1817,
+      0.2167
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    },
+    "care_days_per_1000_listed": {
+     "value": 3487.2941,
+     "ci95": [
+      3271.5042,
+      3899.6653
+     ],
+     "share_of_bootstraps_model_better": 1.0
+    }
+   }
+  }
+ },
+ "fairness_at_headline_budget": [
+  {
+   "group": "species",
+   "level": "cat",
+   "pets": 6861,
+   "share_of_pets": 0.4576,
+   "share_of_long_stay_pets": 0.4248,
+   "long_stay_rate": 0.2599,
+   "share_of_grants_model": 0.2668,
+   "share_of_grants_age": 0.2248,
+   "long_stay_pets_funded_model": 0.1582,
+   "long_stay_pets_funded_age": 0.078
+  },
+  {
+   "group": "species",
+   "level": "dog",
+   "pets": 8132,
+   "share_of_pets": 0.5424,
+   "share_of_long_stay_pets": 0.5752,
+   "long_stay_rate": 0.2969,
+   "share_of_grants_model": 0.7332,
+   "share_of_grants_age": 0.7752,
+   "long_stay_pets_funded_model": 0.3094,
+   "long_stay_pets_funded_age": 0.1715
+  },
+  {
+   "group": "state",
+   "level": "Selangor",
+   "pets": 8714,
+   "share_of_pets": 0.5812,
+   "share_of_long_stay_pets": 0.5127,
+   "long_stay_rate": 0.247,
+   "share_of_grants_model": 0.4723,
+   "share_of_grants_age": 0.5797,
+   "long_stay_pets_funded_model": 0.2263,
+   "long_stay_pets_funded_age": 0.1338
+  },
+  {
+   "group": "state",
+   "level": "Kuala Lumpur",
+   "pets": 3845,
+   "share_of_pets": 0.2565,
+   "share_of_long_stay_pets": 0.284,
+   "long_stay_rate": 0.31,
+   "share_of_grants_model": 0.2842,
+   "share_of_grants_age": 0.2769,
+   "long_stay_pets_funded_model": 0.2542,
+   "long_stay_pets_funded_age": 0.146
+  },
+  {
+   "group": "state",
+   "level": "Perak",
+   "pets": 420,
+   "share_of_pets": 0.028,
+   "share_of_long_stay_pets": 0.0336,
+   "long_stay_rate": 0.3357,
+   "share_of_grants_model": 0.0534,
+   "share_of_grants_age": 0.0267,
+   "long_stay_pets_funded_model": 0.3333,
+   "long_stay_pets_funded_age": 0.1277
+  },
+  {
+   "group": "state",
+   "level": "Pulau Pinang",
+   "pets": 843,
+   "share_of_pets": 0.0562,
+   "share_of_long_stay_pets": 0.0715,
+   "long_stay_rate": 0.3559,
+   "share_of_grants_model": 0.0821,
+   "share_of_grants_age": 0.0514,
+   "long_stay_pets_funded_model": 0.26,
+   "long_stay_pets_funded_age": 0.1133
+  },
+  {
+   "group": "state",
+   "level": "other states",
+   "pets": 664,
+   "share_of_pets": 0.0443,
+   "share_of_long_stay_pets": 0.0667,
+   "long_stay_rate": 0.4217,
+   "share_of_grants_model": 0.0687,
+   "share_of_grants_age": 0.0334,
+   "long_stay_pets_funded_model": 0.2786,
+   "long_stay_pets_funded_age": 0.0929
+  },
+  {
+   "group": "state",
+   "level": "Johor",
+   "pets": 507,
+   "share_of_pets": 0.0338,
+   "share_of_long_stay_pets": 0.0315,
+   "long_stay_rate": 0.2604,
+   "share_of_grants_model": 0.0394,
+   "share_of_grants_age": 0.032,
+   "long_stay_pets_funded_model": 0.2727,
+   "long_stay_pets_funded_age": 0.0985
+  }
+ ],
+ "headline_budget_share": 0.1,
+ "n_pets": 14993,
+ "n_rescuers": 5595,
+ "bootstrap_replicates": 1000,
+ "other_rankings_at_headline_budget": [
+  {
+   "ranking": "shipped model, seed 0",
+   "share_of_RM_to_100_plus": 0.6865,
+   "ci95": [
+    0.6534,
+    0.7167
+   ],
+   "minus_form_only": 0.0647,
+   "minus_form_only_ci95": [
+    0.0388,
+    0.098
+   ]
+  },
+  {
+   "ranking": "shipped model, seed 1",
+   "share_of_RM_to_100_plus": 0.6738,
+   "ci95": [
+    0.6409,
+    0.7049
+   ],
+   "minus_form_only": 0.052,
+   "minus_form_only_ci95": [
+    0.0209,
+    0.0873
+   ]
+  },
+  {
+   "ranking": "shipped model, seed 2",
+   "share_of_RM_to_100_plus": 0.7065,
+   "ci95": [
+    0.6693,
+    0.7351
+   ],
+   "minus_form_only": 0.0847,
+   "minus_form_only_ci95": [
+    0.0556,
+    0.115
+   ]
+  },
+  {
+   "ranking": "shipped model, rescuer size left blank",
+   "share_of_RM_to_100_plus": 0.6751,
+   "ci95": [
+    0.6227,
+    0.7084
+   ],
+   "minus_form_only": 0.0534,
+   "minus_form_only_ci95": [
+    0.0258,
+    0.077
+   ]
+  },
+  {
+   "ranking": "shipped model, lite mode (typical photo score)",
+   "share_of_RM_to_100_plus": 0.6491,
+   "ci95": [
+    0.6113,
+    0.6748
+   ],
+   "minus_form_only": 0.0274,
+   "minus_form_only_ci95": [
+    -0.0127,
+    0.0649
+   ]
+  },
+  {
+   "ranking": "form fields only (LightGBM)",
+   "share_of_RM_to_100_plus": 0.6217,
+   "ci95": [
+    0.5753,
+    0.6605
+   ],
+   "minus_form_only": 0.0,
+   "minus_form_only_ci95": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "ranking": "form fields + rescuer size (LightGBM)",
+   "share_of_RM_to_100_plus": 0.6378,
+   "ci95": [
+    0.6011,
+    0.6733
+   ],
+   "minus_form_only": 0.016,
+   "minus_form_only_ci95": [
+    -0.0104,
+    0.0448
+   ]
+  },
+  {
+   "ranking": "rule: no photo first, then smallest rescuer, then oldest",
+   "share_of_RM_to_100_plus": 0.4817,
+   "ci95": [
+    0.4573,
+    0.5074
+   ],
+   "minus_form_only": -0.1401,
+   "minus_form_only_ci95": [
+    -0.1808,
+    -0.0876
+   ]
+  },
+  {
+   "ranking": "rule: smallest rescuer first, then oldest",
+   "share_of_RM_to_100_plus": 0.4696,
+   "ci95": [
+    0.445,
+    0.4962
+   ],
+   "minus_form_only": -0.1521,
+   "minus_form_only_ci95": [
+    -0.1932,
+    -0.0972
+   ]
+  },
+  {
+   "ranking": "age rule: oldest first",
+   "share_of_RM_to_100_plus": 0.3689,
+   "ci95": [
+    0.3368,
+    0.4083
+   ],
+   "minus_form_only": -0.2528,
+   "minus_form_only_ci95": [
+    -0.2865,
+    -0.2027
+   ]
+  },
+  {
+   "ranking": "random order",
+   "share_of_RM_to_100_plus": 0.2789,
+   "ci95": [
+    0.2487,
+    0.3091
+   ],
+   "minus_form_only": -0.3429,
+   "minus_form_only_ci95": [
+    -0.3784,
+    -0.3012
+   ]
+  }
+ ]
+}

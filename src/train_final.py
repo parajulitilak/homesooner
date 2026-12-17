@@ -1,4 +1,8 @@
-"""Final stacked model: CLIP ridge photo-score -> LightGBM. Exports everything the browser needs."""
+"""Earlier stacked model: CLIP ridge photo-score -> LightGBM.
+
+Superseded: the shipped web/model files are exported by notebooks/homesooner-pipeline.ipynb, which adds mirror
+test-time augmentation of the CLIP embedding, the optional rescuer-size feature and deterministic LightGBM
+settings, and prints the SHA-256 of adoption.onnx. This script reproduces the earlier model only."""
 import numpy as np, pandas as pd, json, sys, warnings, os
 warnings.filterwarnings('ignore'); sys.path.insert(0,'src')
 from features import build, R

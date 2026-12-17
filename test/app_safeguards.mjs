@@ -10,6 +10,7 @@ const browser = await chromium.launch(process.env.HTTPS_PROXY ? { proxy: { serve
 const results = [];
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
 async function test(name, fn) {
+  if (process.env.HS_ONLY && !new RegExp(process.env.HS_ONLY, 'i').test(name)) return;   // optional: run matching tests only
   const t0 = Date.now();
   try { await fn(); results.push(['PASS', name, `${((Date.now() - t0) / 1000).toFixed(1)} s`]); }
   catch (e) { results.push(['FAIL', name, e.message.split('\n')[0]]); }
@@ -19,15 +20,15 @@ const idle = (p, timeout = 240000) => p.waitForFunction(() => document.documentE
 // The drawn test "photos" are not pets, so most tests switch the pet-photo gate off by serving one that accepts
 // everything; the gate's own test passes gate: true and gets the real model/pet_gate.json.
 const OPEN_GATE = JSON.stringify({ scale: 100, threshold: 0, species_ratio: 1e9, n_dog: 1, n_cat: 1, prompts: [], embeds: [new Array(512).fill(0), new Array(512).fill(0)] });
-async function open({ local = true, init = null, route = null, ignore = null, gate = false, viewport = { width: 1280, height: 900 } } = {}) {
+async function open({ local = true, init = null, route = null, ignore = null, gate = false, viewport = { width: 1280, height: 900 }, query = '' } = {}) {
   const ctx = await browser.newContext({ viewport }), page = await ctx.newPage(), errors = [], requests = [];
   if (!gate) await page.route(/model\/pet_gate\.json/, (r) => r.fulfill({ contentType: 'application/json', body: OPEN_GATE }));
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !(ignore && ignore.test(m.text()))) errors.push(`console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !(ignore && ignore.test(m.text()))) errors.push(`console: ${m.text()}${m.location()?.url ? ` (${m.location().url})` : ''}`); });
   page.on('request', (r) => requests.push(r.url()));
   if (init) await page.addInitScript(init);
   if (route) await route(page);
-  await page.goto(BASE + (local ? '?clip=local' : ''));
+  await page.goto(BASE + (local ? `?clip=local${query}` : query.replace(/^&/, '?')));
   await page.waitForSelector('#score:not([hidden])'); await idle(page);
   return { ctx, page, errors, requests };
 }
@@ -300,7 +301,9 @@ await test('fund is prominent only when P(still waiting at 100 days) >= 30%', as
 
 await test('keyboard reaches the photo picker; tap targets are at least 44 px', async () => {
   const { ctx, page, errors } = await open();
-  await page.keyboard.press('Tab'); ok(await page.evaluate(() => document.activeElement.id) === 'photos', 'first Tab stop is not the photo picker');
+  const stops = [];   // the page links and the example button come first, then the photo picker
+  for (let i = 0; i < 6 && stops.at(-1) !== 'photos'; i++) { await page.keyboard.press('Tab'); stops.push(await page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('href'))); }
+  ok(JSON.stringify(stops) === JSON.stringify(['sponsor.html', 'campaign.html#example', 'tryExample', 'photos']), `Tab order: ${stops}`);
   await page.setInputFiles('#photos', await photos(page, [{ bg: '#887766', seed: 81 }, { bg: '#665544', seed: 82 }])); await idle(page);
   const small = await page.evaluate(() => [...document.querySelectorAll('button, select, textarea, input:not([type=radio]):not([type=checkbox]):not(#photos), .drop, .seg label, label.check, .thumb img, .cover-rank figure')]
     .filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [e.id || e.className || e.tagName, Math.round(r.width), Math.round(r.height)]; })
@@ -416,6 +419,190 @@ await test('phone: a sticky bar keeps the score in view while editing', async ()
     full: document.querySelector('#strength').textContent, not: document.querySelector('#miniNot').textContent, pNot: document.querySelector('#pNot').textContent, y: scrollY, sw: document.documentElement.scrollWidth }; });
   ok(st.y > 300 && st.top === 0 && st.h >= 44 && st.mini === st.full && st.not === st.pNot && st.sw === 390, JSON.stringify(st));
   const wide = await open(); ok(!(await wide.page.isVisible('#miniScore')), 'bar shown on a wide screen'); await wide.ctx.close();
+  noErrors(errors); await ctx.close();
+});
+
+// ---------- example pet, rescuer size, cover noise floor, background worker, progress, word counts ----------
+// Serve the real model metadata with extra fields, e.g. the cover noise floor the training run writes.
+const withMeta = (extra) => async (page) => page.route(/model\/adoption_meta\.json/, async (r) => {
+  const res = await r.fetch(), meta = await res.json(); for (const [k, v] of Object.entries(extra)) { if (v === undefined) delete meta[k]; else meta[k] = v; }
+  await r.fulfill({ response: res, contentType: 'application/json', body: JSON.stringify(meta) });
+});
+const fourPhotos = (page) => photos(page, [{ bg: '#c8a070', seed: 41 }, { bg: '#304050', seed: 42 }, { bg: '#e0e0d0', seed: 43 }, { bg: '#703020', seed: 44 }]);
+const coverView = (p) => p.evaluate(() => ({ title: document.querySelector('#coverTitle').textContent, note: document.querySelector('#coverNote').hidden ? '' : document.querySelector('#coverNote').textContent,
+  range: document.querySelector('#coverRange').hidden ? '' : document.querySelector('#coverRange').textContent, tags: [...document.querySelectorAll('#coverRank figcaption')].map((f) => f.textContent),
+  coverFix: [...document.querySelectorAll('#fixes li')].some((l) => /as the cover/.test(l.textContent)) }));
+
+await test('"Try an example" fills a made-up pet, adds no photos and says to add your own', async () => {
+  const { ctx, page, errors } = await open();
+  const s0 = (await view(page)).strength;
+  await page.click('#tryExample'); await idle(page);
+  const st = await page.evaluate(() => { const f = document.querySelector('#form').elements;
+    return { name: f.Name.value, age: f.Age.value, type: f.Type.value, breed: f.Breed1.value, rescuer: f.RescuerSize.value, desc: f.Description.value.length, note: document.querySelector('#exampleNote').textContent,
+      noteShown: !document.querySelector('#exampleNote').hidden }; });
+  const v = await view(page);
+  ok(st.name === 'Biscuit' && st.age === '30' && st.type === '1' && st.breed === '307' && st.rescuer === '2' && st.desc > 50, JSON.stringify(st));
+  ok(st.noteShown && /made-up pet/.test(st.note) && /Add your own photos to see photo advice/.test(st.note), st.note);
+  ok(v.thumbs === 0 && !v.formError && /^\d+$/.test(v.strength) && v.strength !== s0, `after example: ${JSON.stringify(v)}`);
+  ok(v.fixes.some((f) => /Add 5 photos/.test(f)), `fixes: ${v.fixes}`);
+  // with photos already added, they are kept and the note says so
+  await page.setInputFiles('#photos', await photos(page, [{ bg: '#a08060', seed: 45 }])); await idle(page);
+  await page.click('#tryExample'); await idle(page);
+  ok((await view(page)).thumbs === 1 && /photos already here were kept/.test(await page.textContent('#exampleNote')), 'photos not kept');
+  noErrors(errors); await ctx.close();
+});
+
+await test('"How many listings have you posted on PetFinder.my?": optional, unselected by default, four bands', async () => {
+  const { ctx, page, errors } = await open();
+  const st = await page.evaluate(() => { const s = document.querySelector('#rescuerSize');
+    return { name: s.name, value: s.value, opts: [...s.options].map((o) => o.value), label: s.labels[0].textContent, required: s.required }; });
+  ok(st.name === 'RescuerSize' && st.value === '' && JSON.stringify(st.opts) === '["","1","2","3","4"]' && /How many listings have you posted on PetFinder\.my, including this one\?/.test(st.label) && !st.required, JSON.stringify(st));
+  for (const v of ['1', '4', '']) { await page.selectOption('#rescuerSize', v); await idle(page); ok(!(await view(page)).formError, `form error with ${v}`); }
+  noErrors(errors); await ctx.close();
+});
+
+await test('cover noise floor: wide floor says "any of these work" with no swap; no floor in the metadata, no note', async () => {
+  const wide = await open({ route: withMeta({ cover_noise_sd: 100 }) });
+  await wide.page.setInputFiles('#photos', await fourPhotos(wide.page)); await idle(wide.page);
+  const w = await coverView(wide.page);
+  ok(w.title === 'Cover photo: any of these work' && /^Any of these work as the cover\./.test(w.note) && /no need to swap/.test(w.note) && !w.coverFix && w.tags.every((t) => /^Works well · \d+$/.test(t)), JSON.stringify(w));
+  noErrors(wide.errors); await wide.ctx.close();
+  const none = await open({ route: withMeta({ cover_noise_sd: undefined }) });
+  await none.page.setInputFiles('#photos', await fourPhotos(none.page)); await idle(none.page);
+  const n = await coverView(none.page);
+  ok(n.title === 'Best cover photo' && n.note === '' && n.tags.filter((t) => /^Best cover/.test(t)).length === 1, JSON.stringify(n));
+  noErrors(none.errors); await none.ctx.close();
+  const tiny = await open({ route: withMeta({ cover_noise_sd: 1e-9 }) });
+  await tiny.page.setInputFiles('#photos', await fourPhotos(tiny.page)); await idle(tiny.page);
+  const t = await coverView(tiny.page);
+  ok(t.title === 'Best cover photo' && /clearly/.test(t.note), JSON.stringify(t));
+  noErrors(tiny.errors); await tiny.ctx.close();
+});
+
+await test('the score’s range across cover photos is shown, and matches the cover ranking', async () => {
+  const { ctx, page, errors } = await open();
+  await page.setInputFiles('#photos', await fourPhotos(page)); await idle(page);
+  const c = await coverView(page), vals = c.tags.map((t) => Number(t.split('· ')[1])), lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi > lo) {
+    const m = c.range.match(/from (\d+) to (\d+) across your 4 photos, shown here for photo (\d+)/);
+    ok(m && Number(m[1]) === lo && Number(m[2]) === hi && /not a change in the pet/.test(c.range), `range "${c.range}" vs ranking ${vals}`);
+    console.log(`   measured: strength ${lo} to ${hi} across 4 drawn test photos`);
+  } else ok(c.range === '', 'range shown although every cover scores the same');
+  noErrors(errors); await ctx.close();
+});
+
+await test('models run in a background worker without cross-origin isolation; same scores as on the page', async () => {
+  const runs = [];
+  for (const query of ['', '&worker=0']) {
+    const { ctx, page, errors } = await open({ query });
+    const iso = await page.evaluate(() => [document.documentElement.dataset.worker, self.crossOriginIsolated]);
+    await page.setInputFiles('#photos', await photos(page, [{ bg: '#b07040', seed: 51 }, { bg: '#506070', seed: 52 }])); await idle(page);
+    runs.push({ iso, v: await view(page) }); noErrors(errors); await ctx.close();
+  }
+  ok(runs[0].iso[0] === '1' && runs[0].iso[1] === false && runs[1].iso[0] === '0', JSON.stringify(runs.map((r) => r.iso)));
+  ok(runs[0].v.strength === runs[1].v.strength && JSON.stringify(runs[0].v.cover) === JSON.stringify(runs[1].v.cover) && JSON.stringify(runs[0].v.fixes) === JSON.stringify(runs[1].v.fixes),
+    `worker ${runs[0].v.strength} ${runs[0].v.cover} vs page ${runs[1].v.strength} ${runs[1].v.cover}`);
+});
+
+await test('progress line counts photos ("Analysing photo 2 of 3") and the page answers input meanwhile', async () => {
+  const init = () => { window.__prog = []; document.addEventListener('DOMContentLoaded', () => {
+    const el = document.querySelector('#photoProgress'); new MutationObserver(() => { if (!el.hidden) window.__prog.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true, attributes: true }); }); };
+  const { ctx, page, errors } = await open({ init });
+  await page.setInputFiles('#photos', [(await photos(page, [{ bg: '#c0a080', seed: 61 }]))[0]]); await idle(page);   // the model is ready from here on
+  const t0 = Date.now(); await page.setInputFiles('#photos', await photos(page, [{ bg: '#a08060', seed: 62 }, { bg: '#608090', seed: 63 }]));
+  const typed = await page.evaluate(async () => { const t = performance.now(); await new Promise((r) => setTimeout(r, 0)); return performance.now() - t; });
+  await idle(page);
+  const prog = await page.evaluate(() => window.__prog);
+  ok(prog.some((t) => /^Analysing photo [23] of 3…$/.test(t)) && await page.isHidden('#photoProgress'), `progress texts: ${JSON.stringify(prog)}`);
+  ok(typed < 250, `page blocked for ${Math.round(typed)} ms while photos were analysed`);
+  console.log(`   measured: 2 photos analysed in ${Date.now() - t0} ms; a timer during analysis fired after ${Math.round(typed)} ms`);
+  noErrors(errors); await ctx.close();
+});
+
+await test('word count hint counts Chinese and Thai words without spaces', async () => {
+  const { ctx, page, errors } = await open();
+  await page.fill('[name=Description]', '这只小猫很可爱，喜欢玩耍和睡觉。它已经打过疫苗了。'); await idle(page);
+  const zh = Number((await view(page)).hint.match(/^(\d+) word/)[1]);
+  await page.fill('[name=Description]', 'Momo is calm and gentle.'); await idle(page);
+  const en = (await view(page)).hint;
+  ok(zh >= 8 && /^5 words/.test(en), `zh ${zh}, en "${en}"`);
+  noErrors(errors); await ctx.close();
+});
+
+await test('"Doing all of these" appears only with two or more shown fixes', async () => {
+  const { ctx, page, errors } = await open();
+  let v = await view(page);
+  ok(v.fixes.length >= 2 && /^Doing all of these: strength \d+ → \d+\.$/.test(v.all), `fixes ${v.fixes.length}, "${v.all}"`);
+  const [a, b] = v.all.match(/\d+/g).map(Number); ok(b > a && String(a) === v.strength, v.all);
+  await page.fill('[name=Description]', 'Biscuit is calm and gentle and walks well on a lead. '.repeat(12)); await page.fill('[name=Name]', 'Biscuit');
+  await page.setInputFiles('#photos', await photos(page, Array.from({ length: 5 }, (_, i) => ({ bg: `hsl(${i * 60},35%,50%)`, seed: 71 + i })))); await idle(page);
+  v = await view(page);
+  ok(v.fixes.length >= 2 || v.all === '', `one fix shown but "${v.all}"`);
+  noErrors(errors); await ctx.close();
+});
+
+await test('no page claims to work offline (there is no service worker)', async () => {
+  const { ctx, page, errors } = await open();
+  for (const path of ['', 'campaign.html', 'sponsor.html']) {
+    await page.goto(BASE + path); const t = await page.evaluate(() => document.documentElement.innerText + document.head.innerHTML);
+    ok(!/offline|without (an )?internet/i.test(t), `${path || 'index'} mentions offline use`);
+  }
+  ok(!(await page.evaluate(() => navigator.serviceWorker?.controller)), 'a service worker controls the page');
+  noErrors(errors); await ctx.close();
+});
+
+// ---------- lite mode with photos, the listings-count answer and the fund goal, links, status text ----------
+const liteInit = (saveData, effectiveType) => `Object.defineProperty(Navigator.prototype, 'connection', { configurable: true, get: () => ({ saveData: ${saveData}, effectiveType: '${effectiveType}', addEventListener() {}, removeEventListener() {} }) });`;
+await test('lite mode with photos: typical photo score (not an empty one), a note on the score, no cover range or swap', async () => {
+  const run = async (flag) => {
+    const { ctx, page, errors, requests } = await open({ init: liteInit(true, '4g'), route: flag === undefined ? null : withMeta({ lite_typical_clip: flag }) });
+    await page.click('#tryExample'); await idle(page);
+    await page.setInputFiles('#photos', await photos(page, [{ bg: '#c8a070', seed: 41 }, { bg: '#304050', seed: 42 }, { bg: '#e0e0d0', seed: 43 }])); await idle(page);
+    const v = await view(page), c = await coverView(page);
+    const note = await page.isVisible('#liteNote') ? await page.textContent('#liteNote') : '';
+    ok(!requests.some((u) => /vision_model_q4/.test(u)), 'CLIP downloaded in lite mode');
+    noErrors(errors); await ctx.close();
+    return { pNot: parseInt(v.pNot, 10), strength: Number(v.strength), note, range: c.range, coverFix: c.coverFix, fixes: v.fixes };
+  };
+  const typ = await run(undefined), empty = await run(false);
+  ok(/without photo analysis, so it is less accurate/.test(typ.note), `lite note: "${typ.note}"`);
+  ok(typ.range === '' && !typ.coverFix, `range "${typ.range}", cover fix ${typ.coverFix}`);
+  ok(typ.pNot < empty.pNot && typ.strength > empty.strength, `typical photo score ${JSON.stringify(typ)} vs empty ${JSON.stringify(empty)}`);
+  console.log(`   measured: example pet + 3 drawn photos in lite mode: strength ${typ.strength}, ${typ.pNot}% still waiting (empty photo score: ${empty.strength}, ${empty.pNot}%)`);
+});
+
+await test('the listings-count answer changes the score but never raises the fund goal', async () => {
+  const { ctx, page, errors } = await open();
+  await page.click('#tryExample'); await idle(page); await setFund(page, { cost: '10' });
+  const goalOf = async (v) => { await page.selectOption('#rescuerSize', v); await idle(page); const t = await page.textContent('#goal');
+    return { rm: Number((t.match(/suggested goal RM ([\d,]+)/) || [])[1]?.replace(/,/g, '')), lowered: /leave out your listings-count answer/.test(t), strength: (await view(page)).strength }; };
+  const blank = await goalOf(''), rows = { blank };
+  for (const v of ['1', '2', '3', '4']) {
+    const r = rows[v] = await goalOf(v);
+    ok(Number.isFinite(r.rm) && r.rm <= blank.rm, `answer ${v} raised the goal: ${r.rm} > ${blank.rm}`);
+  }
+  ok(Object.values(rows).some((r) => r.lowered) || Object.values(rows).every((r) => r.rm === blank.rm), JSON.stringify(rows));
+  ok(new Set(Object.values(rows).map((r) => r.strength)).size > 1, `the answer did not change the score: ${JSON.stringify(rows)}`);
+  console.log(`   measured: example pet at RM 10 a day, goal by answer blank/1/2/3/4: ${['blank', '1', '2', '3', '4'].map((k) => `RM ${rows[k].rm} (strength ${rows[k].strength})`).join(', ')}`);
+  noErrors(errors); await ctx.close();
+});
+
+await test('page links open in a new tab (the listing is kept); the campaign link opens the example directly', async () => {
+  const { ctx, page, errors } = await open();
+  const links = await page.evaluate(() => [...document.querySelectorAll('.top-nav a, .footnote a')].map((a) => [a.getAttribute('href'), a.target, a.rel]));
+  ok(links.length >= 3 && links.every(([h, t, r]) => t === '_blank' && /noopener/.test(r)), JSON.stringify(links));
+  await page.goto(`${BASE}campaign.html#example`); await page.waitForSelector('html[data-ready="1"]');
+  ok(await page.isVisible('#campaignView') && await page.isVisible('#demoFlag') && /Momo/.test(await page.textContent('#petTitle')), 'example campaign not shown');
+  noErrors(errors); await ctx.close();
+});
+
+await test('status text: a slow connection without Data Saver is not called Data Saver; example note goes once photos are added', async () => {
+  const { ctx, page, errors } = await open({ init: liteInit(false, '3g') });
+  const st = await page.textContent('#clipStatus');
+  ok(/slow connection/.test(st) && !/Data Saver/.test(st), st);
+  await page.click('#tryExample'); await idle(page); ok(await page.isVisible('#exampleNote'), 'example note missing');
+  await page.setInputFiles('#photos', await photos(page, [{ bg: '#a08060', seed: 45 }])); await idle(page);
+  ok(await page.isHidden('#exampleNote'), 'example note still says the example has no photos');
   noErrors(errors); await ctx.close();
 });
 

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Own files only: the model runs on this device, nothing is sent anywhere, and there are no form posts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>HomeSooner sponsor pool (simulated): split one gift by need</title>
+<meta name="description" content="A sponsor's budget split across rescue pets by expected time in care, scored on your device. Made-up pets and a simulated checkout.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%90%BE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="campaign.css">
+<link rel="stylesheet" href="sponsor.css">
+<script src="vendor/ort.wasm.min.js"></script>
+</head>
+<body class="campaign sponsor">
+<header class="top">
+  <a class="brand" href="./" aria-label="HomeSooner home"><span class="logo" aria-hidden="true">🐾</span><div><h1>HomeSooner</h1><p>Sponsor pool</p></div></a>
+  <nav class="top-nav" aria-label="HomeSooner pages"><a href="./">Listing coach</a><a href="campaign.html">Campaign page example</a></nav>
+</header>
+
+<main class="s-main">
+  <noscript><div class="card"><h2>This page needs JavaScript</h2><p>The pets are scored by a model that runs on your device.</p></div></noscript>
+
+  <section class="card intro" aria-labelledby="introTitle">
+    <p class="flag demo" id="synthFlag"><b>Made-up pets, simulated checkout.</b> Every pet on this page is synthetic and no payment is processed.</p>
+    <h2 id="introTitle">One gift, split by need</h2>
+    <p>A sponsor, such as a pet-food brand, a vet clinic or a platform’s general fund, gives one sum. The pool gives more care money to the pets whose listings are expected to wait longest for a home, because they cost the rescuer more to look after.</p>
+    <p class="need-note"><b>Need-based, never a judgement of worth.</b> A bigger share means a longer expected wait and so a bigger food and vet bill. It says nothing about how lovable or deserving a pet is.</p>
+  </section>
+
+  <section class="card" aria-labelledby="budgetTitle">
+    <h2 id="budgetTitle">Your budget</h2>
+    <form id="budgetForm" class="budget-row" novalidate autocomplete="off">
+      <label for="budget">Sponsorship (RM)</label>
+      <div class="budget-input">
+        <input id="budget" type="text" inputmode="decimal" maxlength="12" value="5000" aria-describedby="budgetHint budgetMsg">
+        <button type="submit" class="primary" id="budgetApply">Split it</button>
+      </div>
+      <small class="hint" id="budgetHint">RM 100 to RM 1,000,000. Whole ringgit or sen.</small>
+      <small class="msg" id="budgetMsg" role="alert" hidden></small>
+    </form>
+    <p class="muted" id="loading" role="status">Scoring the pets on your device…</p>
+
+    <div class="compare" id="compare" hidden>
+      <div class="tile need">
+        <h3>Split by need</h3>
+        <p class="big-num"><b id="needShare">–</b></p>
+        <p class="small">of your RM goes to pets predicted to wait 100+ days</p>
+        <p class="small muted" id="needRange"></p>
+      </div>
+      <div class="tile equal">
+        <h3>Split equally</h3>
+        <p class="big-num"><b id="equalShare">–</b></p>
+        <p class="small">of your RM goes to pets predicted to wait 100+ days</p>
+        <p class="small muted" id="equalRange"></p>
+      </div>
+    </div>
+    <p class="small muted" id="shareHow" hidden>“Predicted to wait 100+ days” weights each ringgit by that pet’s chance of still waiting after 100 days, from the model’s out-of-fold calibration on 14,993 past PetFinder.my listings. It is the model’s expected share, not a guarantee about any one pet.</p>
+  </section>
+
+  <section class="card" id="giveCard" aria-labelledby="giveTitle" hidden>
+    <h2 id="giveTitle">Sponsor the pool</h2>
+    <div class="path sim">
+      <h3>Test sponsorship <span class="sim-tag">SIMULATED</span></h3>
+      <p class="small">See the checkout a payment gateway would add. No money moves and nothing leaves this device.</p>
+      <button type="button" id="simOpen" aria-controls="checkout" aria-expanded="false">Test sponsorship (SIMULATED)</button>
+
+      <form id="checkout" class="checkout" hidden novalidate autocomplete="off">
+        <p class="sim-banner">SIMULATED checkout. Do not enter real payment details.</p>
+        <p class="pay-line">Sponsorship to the pool: <b id="coGift"></b></p>
+        <div class="tabs two-tabs" role="tablist" aria-label="Payment method (simulated)">
+          <button type="button" role="tab" id="tab-fpx" aria-controls="panel-fpx" aria-selected="true">FPX</button>
+          <button type="button" role="tab" id="tab-duitnow" aria-controls="panel-duitnow" aria-selected="false" tabindex="-1">DuitNow</button>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-fpx" aria-labelledby="tab-fpx">
+          <label>Test bank<select id="fpxBank">
+            <option value="approve">Test Bank A (approves)</option>
+            <option value="funds">Test Bank B (declines: not enough funds)</option>
+          </select></label>
+          <p class="small muted">A real FPX checkout sends you to your own bank to log in. Here you only pick a test bank.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-duitnow" aria-labelledby="tab-duitnow" hidden>
+          <p class="small muted">A real checkout shows a DuitNow QR code to scan with a banking app. This test has none and cannot be paid.</p>
+          <fieldset class="seg"><legend>The test banking app answers</legend>
+            <label><input type="radio" name="duitnowOutcome" value="approve" checked> Approved</label>
+            <label><input type="radio" name="duitnowOutcome" value="decline"> Declined</label>
+          </fieldset>
+        </div>
+        <div class="hp" aria-hidden="true"><label>Leave this field empty<input id="hpField" name="hs_company_site" tabindex="-1" autocomplete="off"></label></div>
+        <p class="fee-line small" id="feeLine"></p>
+        <div class="actions">
+          <button type="submit" id="payBtn" class="primary">Pay (SIMULATED)</button>
+          <button type="button" id="simCancel">Cancel</button>
+        </div>
+        <ul class="rules small muted">
+          <li><b>Amount limits.</b> RM 100 to RM 1,000,000 here. A real gateway sets a minimum and a maximum per payment, and banks cap each FPX online-banking payment, so a large pool would be paid by bank transfer.</li>
+          <li><b>A hidden trap field.</b> People never see it, simple bots fill it in, and the payment is dropped. A real gateway adds bot checks like this.</li>
+        </ul>
+      </form>
+
+      <div id="processing" class="processing" role="status" hidden><span class="spinner" aria-hidden="true"></span> Processing the test payment… (simulated)</div>
+
+      <div id="result" class="result" hidden>
+        <h3 id="resultTitle" tabindex="-1"></h3>
+        <p id="resultMsg"></p>
+        <p class="receipt-head" id="receiptHead" hidden></p>
+        <dl class="receipt" id="receipt" hidden></dl>
+        <p class="small muted" id="resultNote"></p>
+        <div class="actions">
+          <button type="button" id="again" class="primary">Make another test sponsorship</button>
+          <button type="button" id="resultClose">Close</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="rosterCard" aria-labelledby="rosterTitle" hidden>
+    <div class="roster-head">
+      <h2 id="rosterTitle">Where the money goes</h2>
+      <fieldset class="seg view-seg"><legend class="sr-only">Show</legend>
+        <label><input type="radio" name="view" value="need" checked> By need</label>
+        <label><input type="radio" name="view" value="equal"> Equally</label>
+      </fieldset>
+    </div>
+    <p class="small muted">Sorted by the share each pet gets. Days and chances come from the shipped model, run on this page for each made-up listing.</p>
+    <ol class="roster" id="roster"></ol>
+    <button type="button" id="showAll" aria-controls="roster" aria-expanded="false">Show all listings</button>
+    <p class="small"><a id="csvLink" class="button" download="homesooner-sponsor-split.csv">Download the split (CSV)</a></p>
+  </section>
+
+  <details class="card" id="ruleBox">
+    <summary>How the split works, and how it was checked</summary>
+    <ul class="small">
+      <li><b>Need weight</b> for each listing = chance of still waiting at 100 days × daily care cost for the listing × expected days in care. The chance and the days come from the same model and calibration as the listing coach; the days are a lower bound (a wait past 100 days counts as 100).</li>
+      <li><b>Floor:</b> every pet gets at least a quarter of an equal share, so no pet gets nothing. <b>Cap:</b> no pet gets more than three equal shares, so one listing cannot take the pool. Money above a cap goes to the others by the same weights. Amounts are rounded to the sen and add up to the budget exactly.</li>
+      <li><b>Checked on held-out data:</b> the ranking behind the weight (chance of still waiting × expected days) is tested in the <a href="https://www.kaggle.com/code/parajulitilaks/homesooner-in-browser-adoption-model" target="_blank" rel="noopener noreferrer">project notebook</a> on rescuer-grouped out-of-fold predictions. With a budget for 10% of pets, 68.7% of the money reached pets that went on to wait 100+ days (95% CI 65.5–71.5%), against 62.2% for a model of the form fields alone, 48.2% for the best rule without a model, 36.9% oldest-first and 27.9% at random. The floor and the cap are policy choices and are not part of that test.</li>
+      <li><b>Known bias:</b> the ranking under-funds cats. Cats are 42% of the pets that waited 100+ days but got 27% of the grants in that test (22% under the oldest-first rule). A sponsor who wants parity can split the budget by species first.</li>
+      <li><b>The pets are made up.</b> Their details were written for this demo, not taken from PetFinder.my. They have no photos, so the model sees a typical listing photo for each pet that has any.</li>
+      <li><b>In a real pool</b> the sponsor, or a platform such as PetFinder.my, would pay each rescuer through their own link. HomeSooner only works out the split and never holds money. The test checkout, its fee line and its receipt are simulated.</li>
+      <li><b>Fees on the test receipt</b> are published prices: FPX via toyyibPay costs RM 1.00 per payment (<a href="https://www.toyyibpay.com/pricing-plans/" rel="noopener noreferrer" target="_blank">toyyibPay</a>); DuitNow transfers are free for consumers (<a href="https://duitnow.my/Transfer/index.html" rel="noopener noreferrer" target="_blank">PayNet</a>).</li>
+    </ul>
+  </details>
+
+  <p class="footnote">HomeSooner is an independent entry to the Kaggle PetFinder.my AI Fur Good hackathon, not affiliated with or endorsed by PetFinder.my. The model runs on this device; this page sends nothing anywhere. <a href="./">Make a card for a rescue pet</a> · <a href="campaign.html">Campaign page example</a>.</p>
+</main>
+<script type="module" src="sponsor.js"></script>
+</body>
+</html>

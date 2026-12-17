@@ -29,6 +29,10 @@ Independent entry to the Kaggle PetFinder.my AI Fur Good hackathon; not affiliat
    code to the campaign page; share text in English, Malay and Chinese; a progress card ("raised so far", typed by the
    rescuer, at most 3 times the goal) and an "adopted, thank you" close-out card. A card is taken down as soon as any
    input it shows changes.
+6. **Sponsor pool** (`web/sponsor.html`): a sponsor's budget is split across 24 **made-up** listings by need (chance of
+   still waiting at 100 days x daily cost x expected days, with a floor of a quarter and a cap of three equal shares),
+   compared with an equal split, downloadable as CSV, and paid through a **simulated** FPX / DuitNow checkout. The pets,
+   the checkout and the receipt are synthetic; the ranking behind the weights is the one validated in notebook section 9.
 
 Safeguards on the donation route (`web/campaign-state.js`, shared by the app and the campaign page): https only, a
 numeric DuitNow ID or a +60 phone number; `javascript:`, `data:`, `http:`, punycode, `user@host`, IP addresses, ports,
@@ -39,9 +43,9 @@ card cannot carry a second way to pay. HomeSooner cannot verify who owns a donat
 listing ID on PetFinder.my. The app and the campaign page never contact PetFinder.my.
 
 ## Layout
-- `src/` — feature engineering, validation, training and ONNX export; `funds_model.py`, `synth_transactions.py`, `pet_gate.py`
+- `src/` — feature engineering, validation, training and ONNX export; `funds_model.py`, `synth_transactions.py`, `pet_gate.py`, `sponsor_alloc.py`
 - `web/` — the static site: `index.html` + `app.js` (the app), `campaign.html` + `campaign.js` (donor page),
-  `campaign-state.js` (shared rules), `features.js` / `clip.js` / `predict.js` (browser mirror of the Python features
+  `sponsor.html` + `sponsor.js` (sponsor pool demo), `campaign-state.js` (shared rules), `features.js` / `clip.js` / `predict.js` (browser mirror of the Python features
   and inference, parity-tested)
 - `web/model/` — `adoption.onnx` (LightGBM, 1.85 MB), `adoption_meta.json`, `photo_ridge.json`, `pet_gate.json`
 - `test/` — app and campaign tests, and parity tests; see *Tests* below
@@ -54,19 +58,35 @@ listing ID on PetFinder.my. The app and the campaign page never contact PetFinde
 | Form fields + description text features | 0.373 |
 | + photo statistics, resolution-independent | 0.374 |
 | + paid Google Vision and NL features (ablation only, not used) | 0.380 |
-| **+ CLIP ViT-B/32 (q4) photo score instead, nested stack (final, runs in browser)** | **0.414** (per seed 0.4118-0.4155) |
+| + CLIP ViT-B/32 (q4) photo score instead, one direction, nested stack | 0.414 |
+| + CLIP photo score with mirror TTA (photo and mirror image averaged) | 0.413 |
+| **+ optional rescuer size, answered (final, runs in browser)** | **0.425** (per seed 0.4231-0.4262) |
+| same model, rescuer-size field left blank | 0.413 |
+| same model in lite mode (CLIP not loaded; photos get the typical photo score), rescuer size answered | 0.346 |
+| Linear baseline: ridge (one-hot categories) on the final features | 0.411 |
 
-The public notebook prints every number in this table.
+The public notebook prints every number in this table. Each is the mean of three single-model runs (seeds 0-2), not
+the score of their average. The final model's SHA-256 is printed in the notebook (section 7) and equals
+`sha256sum web/model/adoption.onnx` (`086ada469f5159f277f02f9495ebcaa093d6a4683b7b9c6f9a957f11e7176653`); LightGBM runs
+with `deterministic=True` and two threads, and a second training run gives the same bytes. That holds on one setup
+only: a run of the same notebook on Kaggle (4 CPU threads for CLIP, scikit-learn 1.6.1, numpy 2.1.3, onnxruntime 1.32)
+wrote a different file (SHA-256 `1667b30c…`) with the same grouped QWK (0.4246 vs 0.4245), but its predictions differ
+from the shipped file's by up to 0.24 classes (mean 0.040): the shown strength moves by 1.8 points on average (at most
+15) and the outcome band changes for 17.8% of listings. The app ships the locally built file above.
 
 Notes:
 - Random (non-grouped) folds inflate QWK because rescuers appear in train and test.
 - Photo size is a confounder (training photos <=640px, PetFinder-resized). Size is dropped and photos are
-  box-normalised to <=400px; otherwise a 640->400 resize shifted predictions by -0.25.
+  box-normalised to <=400px; otherwise a 640->400 resize shifted predictions by -0.26 (notebook section 11).
 - CLIP zero-shot prompts are not used for advice: raw similarities share a common component, so prompts
   such as "messy room" and "plain background" both correlate with faster adoption. Zero-shot CLIP is used only
   to classify what is in the picture (the pet-photo gate below).
-- The cover ranking compares photos of one pet, but the photo score is noisy: on one test dog the choice of cover
-  moved strength between 33 and 72 (three photos). The size of that noise (mirror, crop, recompression) has not been measured yet.
+- The cover ranking compares photos of one pet, and the photo score is noisy. Measured on 300 cover photos, each
+  scored as is, mirrored, at half size, re-saved at JPEG quality 70 and with a 2% crop: the score's noise SD is 0.095
+  (with mirror TTA; 0.106 without), about a fifth of its spread between listings (SD 0.44). The app compares covers by
+  the whole model's score, whose noise SD under the same changes is 0.082, and calls covers equal when their scores
+  differ by less than 2 x 0.082 (`cover_noise_sd` with `cover_noise_unit: "model"` in `adoption_meta.json`; the
+  photo-score floor is kept as `cover_noise_sd_photo`), so the tie matches the strengths it shows.
 - Description length, word and sentence counts are capped at the training 99th percentile (1,810 characters, 330
   words, 24 sentences), so pasted padding earns nothing.
 - The int8 CLIP model differs between server and browser runtimes (cosine down to 0.982); the 4-bit
@@ -75,8 +95,52 @@ Notes:
 ## Parity (browser == training), all re-run on the final model
 - Text features: identical on all 14,993 listings (node).
 - Photo statistics: within ~1e-11 (Chromium canvas vs PIL).
-- CLIP preprocessing tensor: within ~1e-10; q4 embedding cosine 1.00000000.
-- End to end (photo file -> prediction) on 40 listings: max difference 0.
+- CLIP preprocessing tensor: within ~1e-10; q4 embedding cosine 1.00000000 (max component difference 3.5e-5).
+- Mirror TTA: the browser runs photo and mirror as one batch of two; the photo's embedding in that batch equals the
+  single run exactly. CLIP time per photo in headless Chromium: 453 ms for one pass, 708 ms for the batch of two.
+- ONNX model in the browser vs Python onnxruntime: max difference 5.0e-6 on 220 rows (a third with the rescuer field blank).
+- End to end (photo file -> prediction, with mirror TTA and the rescuer field) on 40 listings: photo score within
+  3.5e-6, final prediction max difference 0.
+
+## Rigour checks (notebook sections 5b-6, 9 and 11; intervals resample whole rescuers)
+- **Rescuer size.** The optional "How many listings have you posted on PetFinder.my, including this one?" (1 / 2-5 /
+  6-50 / 50+) is trained on each rescuer's listing count in the data, which uses no labels (GroupKFold keeps a rescuer
+  in one fold, so a held-out rescuer's count is its full count); 30% of training rows hide it so "blank" has its own path. Shown vs observed share
+  still waiting after 100 days, one-pet rescuers: 31.0% vs 43.7% without the field, 37.3% with it; rescuers with more
+  than 50 listings: 25.4% vs 13.3% without, 22.8% with. The gaps shrink but do not close. The 0.425 assumes a truthful
+  answer equal to that count (0.413 if blank); the count covers only the training split of an unknown period and
+  includes listings posted after the one scored, so real self-reports may differ, and they can be wrong or strategic.
+  The app therefore never lets the answer raise the fund goal: the expected days use the lower of the estimates with
+  and without it (example pet at RM 10 a day: RM 690 blank, RM 690 for "just this one", RM 610 for "6 to 50").
+- **Lite mode** (section 5e). Without CLIP, a listing with photos used to be scored with an empty photo score, the path
+  learned from the 341 no-photo listings: for photo listings it showed 41.0% still waiting after 100 days against 27.2%
+  observed and opened the fund for 68.5% (36.5% in full mode). The app now uses the typical photo score: 25.2% shown
+  (gap -2.0 points, CI -4.0 to -0.0), fund open for 31.2%. Ranking does not recover (QWK 0.346 either way, below the
+  form-plus-photo-statistics 0.374), so the score card says a lite estimate is less accurate. A lite-specific model is
+  not built.
+- **Leakage and selection.** No held-out rescuer's label is used to score it. Class cut-offs fitted on the other folds
+  give 0.4258 for seed 0 (0.4262 with cut-offs from all rows). The cut-offs, the TTA and rescuer-size keep rules,
+  the LightGBM parameters and the ridge alphas were all chosen on the same grouped CV, with no untouched test set.
+- **Error analysis.** Per-class recall 0.09 / 0.35 / 0.32 / 0.26 / 0.57 (classes 0-4); exact accuracy 0.374, within one
+  class 0.77; AUC for "still waiting after 100 days" 0.78. Weakest segments: listings with no photo (QWK 0.22) and
+  pets up to 3 months old (0.34). Largest calibration gaps: no photo (shown 50.1%, observed 62.5%) and rescuers with more
+  than 50 listings (+9.8 points).
+- **Within-pet test.** For 1,000 pets, the second photo predicts adoption speed as well as the cover (Spearman 0.367
+  vs 0.364) and the ICC of the photo score within a pet is 0.71: the score mostly describes the animal.
+- **Within-rescuer check of the fixes.** Pooled over all listings, 1 -> 5 photos goes with -0.16 classes (faster);
+  within one rescuer's listings it goes with +0.11 (slower; 95% CI +0.02 to +0.20), and a longer description with
+  +0.08 (CI -0.03 to +0.18). The fixes are what-if predictions, not effects.
+- **Sponsor pool** (`src/sponsor_alloc.py`, `docs/sponsor_alloc.json`). On out-of-fold predictions, a budget that funds
+  10% of pets sends 68.7% of its money to pets that waited more than 100 days (95% CI 65.5-71.5%) when the model
+  chooses (67.4% and 70.7% with seeds 1 and 2), 36.9% oldest-first, 27.9% at random (base rate 28.0%). The model beats
+  the age rule at every budget tested (5-30% of pets), but most of that margin comes from using any model: LightGBM on
+  the form fields alone reaches 62.2% (CI 57.5-66.0), form fields plus rescuer size 63.8%, and the best rule that needs
+  no model (no photo first, then smallest rescuer, then oldest) 48.2%. The full model adds 6.5 points over form-only
+  (CI 3.9-9.8); with rescuer size blank it reaches 67.5%, in lite mode 64.9% (+2.7 over form-only, CI -1.3 to 6.5).
+  Cats are 42% of long-stay pets but get 27% of the model's grants (22% under the age rule).
+- **Negative results, executed** (section 11): photo size +0.015 QWK but a -0.26 resize shift; five zero-shot prompts,
+  even "a blurry photo", all go with faster adoption; Pawpularity flags: ridge RMSE 20.586 = predicting the mean,
+  LightGBM 20.64.
 
 ## Pet-photo gate
 
@@ -91,8 +155,8 @@ competition photos is 11.4).
 
 ## Expected funds vs cost
 
-`python src/funds_model.py` (numpy only) prints the estimate used in the writeup; notebook section 9 runs the same
-code. Per 1,000 monthly active rescuers, the slow-band share (30%) and goals (RM 620-790 at RM 10 a day) come from the
+`python src/funds_model.py` (numpy only) prints the estimate used in the writeup; notebook section 13 runs the same
+code. Per 1,000 monthly active rescuers, the slow-band share (30%) and goals (RM 610-800 at RM 10 a day) come from the
 shipped calibration in `web/model/adoption_meta.json`. The funnel (cards shared, reach, link click-through,
 donation-page conversion, average gift, DuitNow/FPX/PayPal fees) uses cited public figures, each as a low/base/high
 triangular range. 10,000 Monte Carlo draws give RM 52 / 126 / 287 a month (P10 / P50 / P90, net of fees), against $0
@@ -146,7 +210,10 @@ kaggle competitions download -c petfinder-ai-fur-good -p data/raw --unzip   # ra
 python src/download_models.py                               # CLIP ViT-B/32 ONNX -> models/clip/
 python src/image_stats.py                                   # photo stats -> data/image_stats.csv
 python src/clip_embed.py                                    # q4 CLIP embeddings -> data/clip_emb_q4.npy
-python src/train_final.py data/clip_emb_q4.npy              # nested CV + ONNX export -> web/model/
+# the shipped web/model/ files come from the notebook (mirror TTA, rescuer size, deterministic export);
+# src/train_final.py reproduces the earlier model without them
+python src/sponsor_alloc.py --oof nb_out/oof_predictions.csv \
+    --train data/raw/petfinder-adoption-prediction/train/train.csv --out docs/sponsor_alloc.json   # sponsor pool
 python src/pet_gate.py --text models/clip/text_model.onnx --tok models/clip/tokenizer.json \
     --vision models/clip/vision_model_q4.onnx --emb data/clip_emb_q4.npy --ids data/clip_ids.csv \
     --train data/raw/petfinder-adoption-prediction/train/train.csv   # pet-photo gate -> web/model/pet_gate.json
@@ -162,12 +229,13 @@ and the training pipeline always use the same file.
 
 ## Tests
 
-Node 22 with `npm i playwright`, plus Chromium. Two suites need no competition data. Serve `web/` under a sub-path,
+Node 22 with `npm i playwright`, plus Chromium. Three suites need no competition data. Serve `web/` under a sub-path,
 as GitHub Pages does (for example copy it to `site/homesooner/` and run `python -m http.server 8820` in `site/`), then:
 
 ```bash
 HS_URL=http://127.0.0.1:8820/homesooner/ node test/campaign.mjs         # campaign page and simulated checkout
 HS_URL=http://127.0.0.1:8820/homesooner/ node test/app_safeguards.mjs   # app: safeguards, photos, gate, validation
+HS_URL=http://127.0.0.1:8820/homesooner/ node test/sponsor.mjs          # sponsor pool: split, CSV, simulated checkout
 ```
 
 `app_safeguards.mjs` loads CLIP from the served copy, so put the pinned `vision_model_q4.onnx`

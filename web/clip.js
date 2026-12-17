@@ -24,6 +24,18 @@ export function clipPrep(rgba, W, H) {
   for (let o = 0; o < T * T; o++) for (let c = 0; c < 3; c++) chw[c * T * T + o] = ((out[o * 3 + c] / 255) - MEAN[c]) / STD[c];
   return chw;
 }
+// Mirror test-time augmentation: the prepared CHW tensor flipped left-right (the notebook's x[:, :, :, ::-1]).
+export function mirrorCHW(x) {
+  const out = new Float32Array(x.length);
+  for (let r = 0; r < 3 * T; r++) { const o = r * T; for (let c = 0; c < T; c++) out[o + c] = x[o + T - 1 - c]; }
+  return out;
+}
+// Sum of the two unit-length embeddings (photo and mirror); photoScore normalises it again, as the notebook does.
+export function ttaEmbed(e0, e1) {
+  let a = 0, b = 0; for (let i = 0; i < e0.length; i++) { a += e0[i] * e0[i]; b += e1[i] * e1[i]; }
+  a = Math.sqrt(a); b = Math.sqrt(b);
+  return Float64Array.from(e0, (v, i) => v / a + e1[i] / b);
+}
 // Photo score = ridge over the L2-normalised CLIP image embedding.
 export function photoScore(emb, ridge) {
   let n = 0; for (const v of emb) n += v * v; n = Math.sqrt(n);
