@@ -39,7 +39,7 @@ def text_embeds(text_model, tok_file, prompts):
     return np.array(out, np.float32)
 
 
-def probs(E, T, n_dog, n_cat):
+def gate_probs(E, T, n_dog, n_cat):
     """E: image embeddings (n, 512). Returns P(dog), P(cat) summed over each group's prompts."""
     E = E / np.linalg.norm(E, axis=1, keepdims=True)
     z = SCALE * E @ T.T
@@ -117,7 +117,7 @@ def main():
     rep = {'prompts': len(prompts)}
     thr = 0.5
     if a.emb:
-        E = np.load(a.emb); pd_, pc = probs(E, T, len(dog), len(cat)); pet = pd_ + pc
+        E = np.load(a.emb); pd_, pc = gate_probs(E, T, len(dog), len(cat)); pet = pd_ + pc
         rep['train_photos'] = int(len(E))
         rep['pet_prob_quantiles'] = {q: float(np.quantile(pet, float(q))) for q in ['0.001', '0.005', '0.01', '0.05']}
         for t in (0.1, 0.2, 0.3, 0.5):
@@ -140,7 +140,7 @@ def main():
         sess = ort.InferenceSession(a.vision, so)
         imgs = non_pet_images(); kinds = np.array([k for k, _ in imgs])
         N = np.concatenate([sess.run(None, {'pixel_values': np.stack([prep_rgb(im) for _, im in imgs[i:i + 16]])})[0] for i in range(0, len(imgs), 16)])
-        nd, nc = probs(N, T, len(dog), len(cat)); npet = nd + nc
+        nd, nc = gate_probs(N, T, len(dog), len(cat)); npet = nd + nc
         rep['non_pet_images'] = int(len(imgs))
         for t in (0.1, 0.2, 0.3, 0.5):
             rep[f'false_accept_at_{t}'] = float((npet >= t).mean())
