@@ -2,7 +2,7 @@ import * as P from './predict.js';
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
 const CLIP_URL = params.get('clip') === 'local' ? './model/clip/vision_model_q4.onnx'
-  : 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/onnx/vision_model_q4.onnx';
+  : 'https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6b7c523703ae26e39be4b03774966f8571c7f523/onnx/vision_model_q4.onnx';
 const MAX_PHOTOS = 10, TARGET_PHOTOS = 5, TARGET_WORDS = 90;
 const S = { photos: [], cover: 0, labels: null, meta: null, idx: null, ready: false, last: null };
 

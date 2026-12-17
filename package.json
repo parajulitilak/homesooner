@@ -2,10 +2,6 @@
   "name": "homesooner",
   "version": "1.0.0",
   "description": "HomeSooner: in-browser listing coach and long-stay fund for PetFinder.my",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
   "keywords": [],
   "author": "Tilak Parajuli",
   "license": "MIT",
