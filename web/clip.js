@@ -30,3 +30,12 @@ export function photoScore(emb, ridge) {
   let s = ridge.intercept; for (let i = 0; i < emb.length; i++) s += (emb[i] / n) * ridge.coef[i];
   return s;
 }
+// Pet-photo gate (src/pet_gate.py): zero-shot probabilities that the image shows a dog or a cat, from the
+// image embedding and shipped text embeddings. gate.embeds rows: dog prompts, cat prompts, then everything else.
+export function petProbs(emb, gate) {
+  let n = 0; for (const v of emb) n += v * v; n = Math.sqrt(n);
+  const z = gate.embeds.map((t) => { let d = 0; for (let i = 0; i < t.length; i++) d += emb[i] * t[i]; return (gate.scale * d) / n; });
+  const m = Math.max(...z); let sum = 0, dog = 0, cat = 0;
+  z.forEach((v, i) => { const e = Math.exp(v - m); sum += e; if (i < gate.n_dog) dog += e; else if (i < gate.n_dog + gate.n_cat) cat += e; });
+  return { dog: dog / sum, cat: cat / sum, pet: (dog + cat) / sum };
+}

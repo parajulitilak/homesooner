@@ -1,0 +1,221 @@
+{
+ "note": "Planning estimate from cited public benchmarks; no HomeSooner card has been tested with real donors.",
+ "params": {
+  "c": {
+   "label": "card made and shared, per slow-band listing",
+   "low": 0.1,
+   "base": 0.165,
+   "high": 0.245,
+   "why": "low: ~10% of users ever contribute (nng); base/high: median/average core-feature adoption (userpilot)"
+  },
+  "r": {
+   "label": "people who see one shared card",
+   "low": 54.25,
+   "base": 70.0,
+   "high": 206.18,
+   "why": "friends (low: median 155, pew2015; base: median 200, high: mean 338, pew2014) x share who see it (35% per post; high: 61% over a month of re-posting, bernstein)"
+  },
+  "k": {
+   "label": "viewers who open the donation link",
+   "low": 0.0059,
+   "base": 0.0059,
+   "high": 0.023,
+   "why": "low/base: fundraising-email click-through 0.59%, high: advocacy-email click-through 2.3% (mr_email); a stranger's mass email is a conservative stand-in for a friend's post"
+  },
+  "q": {
+   "label": "donation-page visits that give",
+   "low": 0.04,
+   "base": 0.08,
+   "high": 0.134,
+   "why": "small nonprofits on mobile 4%, all mobile 8% (mr_web); Facebook-referred 13.4% (classy)"
+  },
+  "g": {
+   "label": "average gift (RM)",
+   "low": 5.0,
+   "base": 33.0,
+   "high": 50.0,
+   "why": "Malaysian gifts of RM5 to RM50 (rakyat); RM33.0 per backer (skolafund)"
+  }
+ },
+ "rails": {
+  "DuitNow transfer": {
+   "fee_share": 0.0,
+   "fee_fixed_rm": 0.0,
+   "source": "duitnow"
+  },
+  "FPX via toyyibPay": {
+   "fee_share": 0.0,
+   "fee_fixed_rm": 1.0,
+   "source": "toyyibpay"
+  },
+  "PayPal Malaysia": {
+   "fee_share": 0.039,
+   "fee_fixed_rm": 2.0,
+   "source": "paypal"
+  }
+ },
+ "constants": {
+  "L": 1.0,
+  "daily_cost_rm": 10.0,
+  "rm_per_usd": 4.1742,
+  "usd_per_gb": 0.085,
+  "usd_per_gb_apac": 0.12,
+  "campaign_page_mb_assumed": 0.5
+ },
+ "sources": {
+  "nng": {
+   "url": "https://www.nngroup.com/articles/participation-inequality/",
+   "figure": "Nielsen 2006, 90-9-1 rule: 90% of users never contribute, 9% contribute a little, 1% a lot (so ~10% contribute)"
+  },
+  "userpilot": {
+   "url": "https://userpilot.com/saas-product-metrics/",
+   "figure": "Userpilot benchmark of 181 B2B SaaS companies: median core feature adoption 16.5%, average 24.5%"
+  },
+  "pew2014": {
+   "url": "https://www.pewresearch.org/short-reads/2014/02/03/what-people-like-dislike-about-facebook/",
+   "figure": "Pew 2014: adult Facebook users have a median of 200 friends and a mean of 338"
+  },
+  "pew2015": {
+   "url": "https://www.pewresearch.org/internet/2015/01/09/social-media-update-2014/",
+   "figure": "Pew Social Media Update 2014: median of 155 Facebook friends"
+  },
+  "bernstein": {
+   "url": "https://doi.org/10.1145/2470654.2470658",
+   "figure": "Bernstein et al., CHI 2013: a post reaches 35% of the poster's friends; 61% are reached over a month"
+  },
+  "mr_email": {
+   "url": "https://mrbenchmarks.com/email-messaging/",
+   "figure": "M+R Benchmarks 2026 (2025 data): fundraising email click-through 0.59%; advocacy email click-through 2.3%"
+  },
+  "mr_web": {
+   "url": "https://mrbenchmarks.com/website-performance/",
+   "figure": "M+R Benchmarks 2026: 11% of desktop and 8% of mobile visits to a main donation page give; small nonprofits 4% on mobile"
+  },
+  "classy": {
+   "url": "https://www.philanthropy.com/news/new-fundraising-report-includes-info-on-gofundme-crowdfunding-campaigns/",
+   "figure": "Classy 2023 (via Chronicle of Philanthropy): 13.4% of visitors arriving from Facebook completed a donation"
+  },
+  "rakyat": {
+   "url": "https://www.therakyatpost.com/news/malaysia/2026/06/25/watch-malaysians-raised-rm3884-in-three-hours-for-a-stray-cat-with-maggots-eating-its-face/",
+   "figure": "The Rakyat Post, 25 Jun 2026: a Malaysian Facebook drive for a stray cat raised RM3,884; gifts ranged from RM5 to RM50"
+  },
+  "skolafund": {
+   "url": "https://www.malaymail.com/news/malaysia/2018/06/15/feeling-generous-this-aidilfitri-skolafund-could-use-your-help/1642163",
+   "figure": "Malay Mail, 15 Jun 2018: Skolafund raised RM128,612 from 3,896 backers (RM33.0 per backer)"
+  },
+  "duitnow": {
+   "url": "https://duitnow.my/Transfer/index.html",
+   "figure": "PayNet: DuitNow is free for consumers to send and receive up to RM5,000"
+  },
+  "toyyibpay": {
+   "url": "https://www.toyyibpay.com/pricing-plans/",
+   "figure": "toyyibPay Standard plan: FPX RM1.00 per transaction (B2C)"
+  },
+  "paypal": {
+   "url": "https://www.paypal.com/my/business/paypal-business-fees",
+   "figure": "PayPal Malaysia: domestic receipts 3.90% plus a fixed fee of MYR 2.00"
+  },
+  "fx": {
+   "url": "https://www.bernama.com/en/market/news.php?id=2648167",
+   "figure": "Bernama, 15 Dec 2026: the US dollar-ringgit rate closed at RM4.1742"
+  },
+  "cdn_us": {
+   "url": "https://aws.amazon.com/blogs/networking-and-content-delivery/implementing-granular-cost-analysis-for-multi-tenant-cloudfront-distributions/",
+   "figure": "Amazon CloudFront: first 10 TB of data transfer out at $0.085 per GB (United States, Mexico, Canada)"
+  },
+  "cdn_apac": {
+   "url": "https://aws.amazon.com/about-aws/whats-new/2021/05/cloudfront-price-cut-india-apac/",
+   "figure": "Amazon CloudFront: $0.120 per GB for the first 10 TB in Asia Pacific (Hong Kong, Indonesia, Philippines, Singapore, ...)"
+  },
+  "ghpages": {
+   "url": "https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits",
+   "figure": "GitHub Pages: soft bandwidth limit of 100 GB per month"
+  }
+ },
+ "results": {
+  "slow_bands": [
+   {
+    "band": 8,
+    "p_not100": 0.43562374916611074,
+    "days": 62,
+    "goal": 620
+   },
+   {
+    "band": 9,
+    "p_not100": 0.524349566377585,
+    "days": 68,
+    "goal": 680
+   },
+   {
+    "band": 10,
+    "p_not100": 0.674,
+    "days": 79,
+    "goal": 790
+   }
+  ],
+  "s": 0.3,
+  "scenarios": {
+   "low": 1.07737245,
+   "base": 52.33536,
+   "high": 2335.266843
+  },
+  "mc": {
+   "p10": 51.91108745282208,
+   "p50": 126.12807345305843,
+   "p90": 287.2495778992827,
+   "mean": 153.3799082408729
+  },
+  "tornado": [
+   {
+    "param": "k",
+    "label": "viewers who open the donation link",
+    "low": 52.33536,
+    "high": 204.01919999999998
+   },
+   {
+    "param": "r",
+    "label": "people who see one shared card",
+    "low": 40.559904,
+    "high": 154.15006463999998
+   },
+   {
+    "param": "g",
+    "label": "average gift (RM)",
+    "low": 6.541920000000001,
+    "high": 80.13852
+   },
+   {
+    "param": "q",
+    "label": "donation-page visits that give",
+    "low": 26.16768,
+    "high": 87.66172800000001
+   },
+   {
+    "param": "c",
+    "label": "card made and shared, per slow-band listing",
+    "low": 31.7184,
+    "high": 77.71008
+   },
+   {
+    "param": "fee",
+    "label": "payment rail (PayPal ... DuitNow)",
+    "low": 48.59501724,
+    "high": 53.970839999999995
+   }
+  ],
+  "costs": {
+   "new_gb": 80.681146,
+   "returning_gb": 0.0,
+   "donor_visits": 20.4435,
+   "donor_gb": 0.01022175,
+   "actual_usd": 0.0,
+   "paid_new_usd": 6.85876625875,
+   "paid_new_usd_apac": 9.68296413,
+   "paid_returning_usd": 0.00086884875,
+   "pages_new_users_per_month": 5869.134269828048
+  },
+  "cost_rm_worst": 28.62986211727425,
+  "ratio_p50": 4.405472612351744,
+  "p_funds_gt_cost": 0.9794
+ }
+}
