@@ -16,11 +16,17 @@
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true">🐾</span><div><h1>HomeSooner</h1><p>Help every rescue animal get seen — and funded.</p></div></div>
   <p class="privacy">🔒 Runs entirely on your device. Photos are never uploaded.</p>
+  <nav class="top-nav" aria-label="HomeSooner pages (open in a new tab)"><a href="sponsor.html" target="_blank" rel="noopener">Sponsor pool</a><a href="campaign.html#example" target="_blank" rel="noopener">Campaign page example</a></nav>
 </header>
 
 <a id="miniScore" class="mini-score stale" href="#scoreCard" aria-label="Jump to the full score">Strength <b id="miniStrength">–</b><span><b id="miniNot">–</b> still waiting after 100 days</span><span class="go">Details ↓</span></a>
 <main class="layout">
   <section class="col inputs" aria-label="Listing details">
+    <div class="card example" id="exampleCard">
+      <p><b>New here?</b> Fill the form with a made-up pet to see how the score, the fixes and the fund work.</p>
+      <button type="button" id="tryExample">Try an example</button>
+      <p class="msg ok" id="exampleNote" role="status" hidden></p>
+    </div>
     <div class="card">
       <h2><span class="step">1</span> Photos</h2>
       <label class="drop" id="drop">
@@ -30,6 +36,7 @@
       <ul id="photoMsgs" class="photo-msgs" aria-live="polite"></ul>
       <p id="speciesNote" class="msg warn" aria-live="polite" hidden></p>
       <div id="thumbs" class="thumbs" role="group" aria-label="Your photos. Choose one as the cover."></div>
+      <p class="photo-progress" id="photoProgress" role="status" hidden></p>
       <p class="model-status" id="clipStatus" aria-live="polite"></p>
     </div>
 
@@ -56,6 +63,7 @@
         <label>Health<select name="Health"><option value="1">Healthy</option><option value="2">Minor injury</option><option value="3">Serious injury</option></select></label>
         <label>Adoption fee (RM)<input name="Fee" type="number" min="0" max="3000" step="any" inputmode="decimal" value="0" aria-describedby="err-Fee"><small class="err" id="err-Fee" hidden></small></label>
         <label>State<select name="State" id="state"></select></label>
+        <label class="full">How many listings have you posted on PetFinder.my, including this one?<select name="RescuerSize" id="rescuerSize" aria-describedby="rescuerHint"><option value="" selected>Choose (optional)</option><option value="1">Just this one</option><option value="2">2 to 5</option><option value="3">6 to 50</option><option value="4">More than 50</option></select><small class="hint" id="rescuerHint">Optional. Past listings from people with one listing and from large shelters did differently, so this can sharpen the estimate. Use your own honest count. It changes the advice, never raises the fund goal.</small></label>
         <label>Videos in listing<input name="VideoAmt" type="number" min="0" max="10" step="1" inputmode="numeric" value="0" aria-describedby="err-VideoAmt"><small class="err" id="err-VideoAmt" hidden></small></label>
         <label class="full">Description
           <textarea name="Description" rows="6" placeholder="Personality, habits, health, what kind of home would suit them…"></textarea>
@@ -76,6 +84,8 @@
           <li><b id="p30">–</b> of similar listings were adopted within a month</li>
           <li><b id="pNot">–</b> were still waiting after 100 days</li>
         </ul>
+        <p class="muted small" id="coverRange" hidden></p>
+        <p class="msg warn small" id="liteNote" hidden></p>
         <p class="pending" id="photoPending" hidden>Photo analysis is still loading — the score will update when it’s ready.</p>
       </div>
       <p class="form-error" id="formError" role="alert" hidden>Fix the highlighted field above to update the score.</p>
@@ -85,11 +95,13 @@
       <h2>What would help most</h2>
       <ol id="fixes" class="fixes"></ol>
       <p class="muted small" id="allFixes"></p>
+      <p class="muted small" id="fixCaveat">Each number is what similar past listings did, not a promise. Within one rescuer’s own listings, more photos and longer descriptions did not go with faster adoption, so treat these as good practice rather than a guaranteed gain.</p>
     </div>
 
     <div class="card" id="coverCard" hidden>
-      <h2>Best cover photo</h2>
+      <h2 id="coverTitle">Best cover photo</h2>
       <p class="muted small">The first photo is what people see in search results. Compared across this pet’s own photos.</p>
+      <p class="cover-note" id="coverNote" hidden></p>
       <div id="coverRank" class="cover-rank"></div>
     </div>
 
@@ -132,7 +144,7 @@
       </div>
     </div>
 
-    <p class="footnote">Predictions come from 14,993 past PetFinder.my listings and describe what tended to happen to similar listings — associations, not guarantees. They never judge an animal’s worth. HomeSooner is an independent entry to the Kaggle PetFinder.my AI Fur Good hackathon, not affiliated with or endorsed by PetFinder.my.</p>
+    <p class="footnote">Predictions come from 14,993 past PetFinder.my listings and describe what tended to happen to similar listings — associations, not guarantees. They never judge an animal’s worth. HomeSooner is an independent entry to the Kaggle PetFinder.my AI Fur Good hackathon, not affiliated with or endorsed by PetFinder.my. Sponsors can see how a shared fund would be split by need on the <a href="sponsor.html" target="_blank" rel="noopener">sponsor pool page</a> (made-up pets, simulated checkout).</p>
   </section>
 </main>
 <script type="module" src="app.js"></script>

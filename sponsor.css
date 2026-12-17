@@ -1,0 +1,42 @@
+/* Sponsor pool (sponsor.html). Loaded after style.css and campaign.css and uses their cards, inputs and checkout. */
+.s-main{max-width:760px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.sponsor .top-nav{width:auto}
+.sponsor .intro p:last-child{margin:0}
+.need-note{background:var(--teal-2);border-radius:10px;padding:10px 12px;font-size:14.5px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.budget-row{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.budget-row>label{display:block;font-size:14px;color:var(--muted)}
+.budget-input{display:flex;gap:8px}.budget-input input{flex:1;min-width:0;font-size:18px;font-variant-numeric:tabular-nums}
+.budget-input button{flex:none}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+.compare.stale,.roster-card.stale,#rosterCard.stale{opacity:.45}
+.tile{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.tile.need{border-color:#9ccfae;background:#f3faf5}
+.tile h3{margin:0 0 4px;font-size:15px}
+.tile p{margin:0 0 4px}
+.big-num{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.big-num b{font-variant-numeric:tabular-nums}
+.tile.need .big-num{color:var(--good)}
+.roster-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.roster-head h2{margin:0}
+.view-seg{flex:0 1 260px}
+.view-seg label{font-size:14.5px;padding:0 10px}
+.roster{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pet{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.avatar{display:block}
+.pet-info{min-width:0}
+.pet-name{margin:0;font-weight:600}.pet-name small{font-weight:400;color:var(--muted);font-size:13.5px}
+.pet-facts{margin:2px 0 0;color:var(--muted)}
+.pet-amt{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--teal);white-space:nowrap}
+.pet-amt small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.two-tabs{grid-template-columns:1fr 1fr}
+.receipt-head{font-size:17px;font-weight:700;color:var(--good);margin:8px 0}
+.sponsor .receipt dt,.sponsor .receipt dd{overflow-wrap:normal}
+#csvLink{color:var(--ink)}
+@media(max-width:520px){
+  .compare{gap:8px}.tile{padding:10px}
+  .big-num{font-size:28px}.tile .small{font-size:12.5px}
+  .pet{grid-template-columns:44px 1fr;gap:10px}
+  .pet .avatar{width:44px;height:44px}
+  .pet-amt{grid-column:2;text-align:left}.pet-amt small{display:inline;margin-left:8px}
+}
