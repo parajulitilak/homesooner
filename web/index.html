@@ -35,6 +35,12 @@
       </label>
       <ul id="photoMsgs" class="photo-msgs" aria-live="polite"></ul>
       <p id="speciesNote" class="msg warn" aria-live="polite" hidden></p>
+      <div id="dupNote" class="dup-note" role="status" hidden>
+        <p><b>This photo closely matches a photo already listed elsewhere.</b> <span id="dupWhich"></span></p>
+        <p class="small">That is fine when you are reposting your own pet. Copied rescue photos are also how donation scams start, so the campaign card waits until you confirm.</p>
+        <label class="check"><input type="checkbox" id="dupOwn"><span>This is my own pet and my own photo (I listed or shared it before).</span></label>
+        <p class="small muted">Demo: the check runs on this device, against a few sample entries and the campaign cards made in this browser. In production, PetFinder.my would hold the registry of listed photos on its server.</p>
+      </div>
       <div id="thumbs" class="thumbs" role="group" aria-label="Your photos. Choose one as the cover."></div>
       <p class="photo-progress" id="photoProgress" role="status" hidden></p>
       <p class="model-status" id="clipStatus" aria-live="polite"></p>
@@ -144,7 +150,7 @@
       </div>
     </div>
 
-    <p class="footnote">Predictions come from 14,993 past PetFinder.my listings and describe what tended to happen to similar listings — associations, not guarantees. They never judge an animal’s worth. HomeSooner is an independent entry to the Kaggle PetFinder.my AI Fur Good hackathon, not affiliated with or endorsed by PetFinder.my. Sponsors can see how a shared fund would be split by need on the <a href="sponsor.html" target="_blank" rel="noopener">sponsor pool page</a> (made-up pets, simulated checkout).</p>
+    <p class="footnote">Predictions come from 14,993 past PetFinder.my listings and describe what tended to happen to similar listings — associations, not guarantees. They never judge an animal’s worth. HomeSooner is an independent entry to the Kaggle PetFinder.my AI Fur Good hackathon, not affiliated with or endorsed by PetFinder.my. Each photo is also checked against a small demo registry of photos already listed (sample entries and the campaign cards made in this browser); in production PetFinder.my would hold that registry on its server. Sponsors can see how a shared fund would be split by need on the <a href="sponsor.html" target="_blank" rel="noopener">sponsor pool page</a> (made-up pets, simulated checkout).</p>
   </section>
 </main>
 <script type="module" src="app.js"></script>

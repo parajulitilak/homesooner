@@ -1,7 +1,7 @@
 // Campaign page. Reads one pet's campaign from the address (the part after "#"), shows the goal and the
 // rescuer's own donation link, and runs a SIMULATED checkout. The page makes no network requests: the state is
 // checked on the device, and test donations are kept in this browser's localStorage only.
-import { readCampaign, writeCampaign, encodeCampaign, money, RAISED_MAX, RAISED_X } from './campaign-state.js';
+import { readCampaign, writeCampaign, encodeCampaign, money, RAISED_MAX, RAISED_X, deviceStore } from './campaign-state.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const rm = (sen) => `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -25,12 +25,8 @@ export function fees(method, giftSen, tipSen = 0) {
   return { fee, net: giftSen - fee, tipFee, tipNet: tipSen - tipFee, total: giftSen + tipSen };
 }
 
-// ---------- storage: this device only, and never trusted ----------
-const mem = {};
-const store = {
-  get(k) { try { const v = localStorage.getItem(k); return v === null ? mem[k] : JSON.parse(v); } catch { return mem[k]; } },
-  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: this visit only */ } },
-};
+// ---------- storage: this device only, and never trusted (campaign-state.js) ----------
+const store = deviceStore;
 const DECLINES_KEY = 'hs-sim-v1:declines';
 function simGifts() {   // test donations for this campaign; anything malformed is dropped
   const v = store.get(C.key);

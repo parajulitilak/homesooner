@@ -1,5 +1,6 @@
 import * as P from './predict.js';
-import { COST_WARN, COST_MAX, VET_MAX, MAX_DAYS, RAISED_MAX, RAISED_X, money, careGoal, checkLink, parseListingId, campaignUrl, decodeCampaign, riskyText, RISKY_MSG } from './campaign-state.js';
+import { cosine } from './clip.js';
+import { COST_WARN, COST_MAX, VET_MAX, MAX_DAYS, RAISED_MAX, RAISED_X, money, careGoal, checkLink, parseListingId, campaignUrl, decodeCampaign, riskyText, RISKY_MSG, deviceStore } from './campaign-state.js';
 export { campaignUrl, decodeCampaign };
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const params = new URLSearchParams(location.search);
@@ -35,7 +36,7 @@ const FUND_MIN_PNOT = 0.30;   // the other fund limits (daily cost, vet bill, da
 
 const S = { photos: [], coverPh: null, labels: null, meta: null, idx: null, ready: false, valid: true, last: null,
   clip: 'idle', clipOptIn: false, clipCached: false, clipError: '', pending: 0, fundOpened: false,
-  prominent: true, ownHost: null, touched: new Set(), card: null, current: null, noiseSd: 0, noiseUnit: 'photo', liteTypical: true };
+  prominent: true, ownHost: null, touched: new Set(), card: null, current: null, noiseSd: 0, noiseUnit: 'photo', liteTypical: true, dupAck: new Set() };
 // A made-up pet for the "Try an example" button: details only, so the visitor adds their own photos.
 const EXAMPLE = { Type: '1', Name: 'Biscuit', Age: '30', Gender: '1', Quantity: '1', Breed1: '307', Breed2: '0', Color1: '2', Color2: '7',
   MaturitySize: '2', FurLength: '1', Vaccinated: '1', Dewormed: '1', Sterilized: '2', Health: '1', Fee: '0', State: '41326', VideoAmt: '0', RescuerSize: '2',
@@ -167,7 +168,8 @@ async function startClip() {
   try {
     let got = await clipBytes();
     renderClipStatus('Starting photo analysis…');
-    await P.loadGate().catch(() => {});                // optional: without it photos are scored but not screened
+    await Promise.all([P.loadGate().catch(() => {}),    // optional: without it photos are scored but not screened
+      P.loadDupCheck().catch(() => {})]);                // optional: without it there is no stolen-photo check
     try { await P.loadClip(got.buf); } catch (e) {
       if (!got.cached) throw e;                       // a bad cached copy: drop it and download again
       (await openCache())?.delete(HF_CLIP); got = await clipBytes(false); await P.loadClip(got.buf);
@@ -258,7 +260,7 @@ function renderThumbs(focusPh = null) {
   const box = $('#thumbs'); box.replaceChildren();
   S.photos.forEach((ph, i) => {
     const cover = ph === S.coverPh, d = document.createElement('div');
-    d.className = 'thumb' + (cover ? ' cover' : '') + (ph.feats ? '' : ' busy');
+    d.className = 'thumb' + (cover ? ' cover' : '') + (ph.feats ? '' : ' busy') + (ph.dupHit ? ' dup' : '');
     d.innerHTML = `${cover ? '<span class="tag">Cover</span>' : ''}<button type="button" class="rm" title="Remove"><span aria-hidden="true">×</span></button>`;
     // one <img> per photo, reused on every redraw, so no stale copy is still loading when a photo is removed
     let img = ph.img; if (!img) { img = ph.img = document.createElement('img'); img.tabIndex = 0; img.setAttribute('role', 'button'); img.src = ph.url; }
@@ -495,6 +497,8 @@ function fundState() {
   if (f.vetErr) f.problems.push('fix the vet bill');
   if (f.raisedErr) f.problems.push('fix the amount raised so far');
   if (!f.id.ok) f.problems.push(f.id.empty ? 'enter the PetFinder.my listing ID' : 'fix the listing ID');
+  f.dup = dupMatches();
+  if (f.dup.some((m) => !S.dupAck.has(m.ack))) f.problems.push('confirm that the matched photo is your own (see Photos)');
   if (!f.link.ok) f.problems.push(f.link.level === 'empty' ? 'add your donation link or DuitNow ID' : 'fix the donation link');
   else if (!f.confirmed) f.problems.push('confirm the donation page is yours');
   f.ready = !f.problems.length && f.total > 0;
@@ -502,6 +506,7 @@ function fundState() {
 }
 function renderFund() {
   const f = fundState(), { last } = f;
+  renderDup(f.dup);
   if (last) S.prominent = S.fundOpened || last.out.pNot100 >= FUND_MIN_PNOT;
   $('#fundQuiet').hidden = S.prominent; $('#fundBody').hidden = !S.prominent; $('#fundCard').classList.toggle('quiet', !S.prominent);
   $('#fundOpen').setAttribute('aria-expanded', String(S.prominent));
@@ -542,6 +547,54 @@ function clearCard() {
 }
 $('#ownPage').onchange = (e) => { if (!e.target.checked) clearCard(); S.ownHost = e.target.checked ? checkLink($('#donateLink').value).host : null; renderFund(); };
 $('#fundOpen').onclick = () => { S.fundOpened = true; renderFund(); $('#dailyCost').focus(); };
+
+// ---------- stolen-photo check (notebook section 14) ----------
+// Each analysed photo's check embedding (see predict.js) is compared with a registry: the demo entries in
+// model/dup_check.json and the campaign cards made on this device. A cosine at or above the notebook's threshold
+// is a match. In production PetFinder.my would hold the registry of listed photos on its server; nothing here is sent anywhere.
+const DUP_KEY = 'hs-dup-v1:campaigns', DUP_KEEP = 50;
+let devCampaigns = null;   // decoded copy of the stored list, refreshed when it changes
+function storedCampaigns() {   // anything malformed is dropped
+  const v = deviceStore.get(DUP_KEY);
+  return Array.isArray(v) ? v.filter((c) => c && typeof c.id === 'string' && /^\d{1,12}$/.test(c.id) && typeof c.emb === 'string').slice(-DUP_KEEP) : [];
+}
+function rememberCampaign(f) {   // called when a card is made: its cover photo joins this device's registry
+  const cover = S.coverPh?.feats ? S.coverPh : S.photos.find((p) => p.feats);
+  if (!cover?.feats?.emb) return;
+  const e = P.encodeEmb(cover.feats.emb), entry = { id: f.id.id, name: petName(f.last.L).slice(0, 40), created: new Date().toISOString().slice(0, 10), emb: e };
+  deviceStore.set(DUP_KEY, [...storedCampaigns().filter((c) => !(c.id === entry.id && c.emb === e)), entry].slice(-DUP_KEEP));
+  devCampaigns = null;
+}
+function dupMatches() {
+  const dc = P.getDupCheck(); if (!dc) return [];
+  devCampaigns ??= storedCampaigns().map((c) => ({ ...c, name: typeof c.name === 'string' ? c.name : '', created: typeof c.created === 'string' ? c.created : '', emb: P.decodeEmb(c.emb) })).filter((c) => c.emb);
+  const cur = parseListingId($('#listingId').value), own = cur.ok ? cur.id : null, out = [];
+  S.photos.forEach((ph, i) => {
+    const e = ph.feats?.emb; if (!e) return;
+    let best = null;
+    const consider = (s, m) => { if (s >= dc.threshold && (!best || s > best.s)) best = { s, ...m }; };
+    for (const r of dc.registry) consider(cosine(e, r.emb), { kind: 'registry', label: String(r.label || 'a registry photo'), key: `r:${r.id}` });
+    for (const c of devCampaigns) if (c.id !== own) consider(cosine(e, c.emb), { kind: 'device', id: c.id, name: c.name, created: c.created, key: `d:${c.id}:${c.created}` });   // the same listing's own earlier card is not a match
+    if (best) out.push({ ph, n: i + 1, ...best, ack: `${ph.url}|${best.key}` });
+  });
+  return out;
+}
+function renderDup(m) {
+  S.photos.forEach((ph) => { const hit = m.some((x) => x.ph === ph); if (!!ph.dupHit !== hit) { ph.dupHit = hit; ph.el?.classList.toggle('dup', hit); } });
+  const el = $('#dupNote'); el.hidden = !m.length;
+  if (!m.length) return;
+  const when = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? ` on ${new Date(`${d}T00:00:00Z`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '');
+  $('#dupWhich').textContent = m.map((x) => (x.kind === 'device'
+    ? `Photo ${x.n} matches the cover of a campaign card made on this device for PetFinder.my listing ID ${x.id}${x.name ? ` (${x.name})` : ''}${when(x.created)}.`
+    : `Photo ${x.n} matches ${x.label}.`)).join(' ');
+  $('#dupOwn').checked = m.every((x) => S.dupAck.has(x.ack));
+}
+$('#dupOwn').onchange = (e) => {
+  const m = dupMatches();
+  m.forEach((x) => (e.target.checked ? S.dupAck.add(x.ack) : S.dupAck.delete(x.ack)));
+  if (!e.target.checked) clearCard();
+  renderFund();
+};
 
 // ---------- campaign page link (QR code) ----------
 // The state and its encoding are in campaign-state.js; the campaign page reads it back with the same rules.
@@ -671,6 +724,7 @@ async function makeCard(adopted) {
   $('#copyText').textContent = adopted ? 'Copy thank-you text' : 'Copy share text';
   // The card counts as shown from here, so an edit made while the file below is still being written takes it down.
   const card = S.card = { adopted, file: null, url, title: adopted ? `${upFirst(name)}: adopted, thank you` : `Help ${name}` };
+  rememberCampaign(f);
   // keep the card as a file for the phone's share sheet (WhatsApp, Facebook, …), where the browser offers one
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
   if (S.card !== card) return;   // taken down meanwhile

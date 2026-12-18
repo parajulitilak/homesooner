@@ -1,5 +1,5 @@
 // Shared by the app (app.js) and the campaign page (campaign.js): the donation-link rules, the listing-ID
-// rule and the campaign state that travels in the address after "campaign.html#". No DOM, no network.
+// rule, the campaign state that travels in the address after "campaign.html#", and this device's storage. No DOM, no network.
 
 // Fund limits. The goal is always days × daily cost × pets (rounded to RM 10) plus an optional vet bill.
 export const COST_WARN = 30, COST_MAX = 100, VET_MAX = 5000, MAX_DAYS = 100, QTY_MAX = 20, RAISED_MAX = 1000000;
@@ -178,3 +178,12 @@ export function writeCampaign(s) {
   if (s.demo) o.demo = 1;
   return o;
 }
+
+// ---------- this device's storage (never trusted: every reader checks what it gets back) ----------
+// localStorage when the browser allows it, otherwise memory for this visit only. The campaign page keeps its simulated
+// donations here, and the app keeps the campaigns made on this device for the stolen-photo check.
+const mem = {};
+export const deviceStore = {
+  get(k) { try { const v = localStorage.getItem(k); return v === null ? mem[k] : JSON.parse(v); } catch { return mem[k]; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: this visit only */ } },
+};

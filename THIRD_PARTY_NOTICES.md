@@ -34,6 +34,9 @@ MIT License, copyright (c) 2021 OpenAI.
 the same repository (`onnx/text_model_quantized.onnx`).
 `web/model/pet_gate.json` likewise holds text embeddings of author-written prompts (`src/pet_gate.py`), computed with
 `onnx/text_model.onnx` from the same repository and revision.
+`web/model/dup_check.json` (stolen-photo check) holds CLIP image embeddings of six pictures drawn by
+`src/dup_registry.py` (coloured shapes, no third-party or competition images); the images themselves are not shipped.
+Openly licensed photos could be added with `--images` and `--credits`; their credits would be listed here.
 
 ## Python packages used by `src/` and `notebooks/` (installed separately, not included)
 numpy (BSD-3-Clause), pandas (BSD-3-Clause), scikit-learn (BSD-3-Clause), SciPy (BSD-3-Clause), LightGBM (MIT),
@@ -44,4 +47,6 @@ matplotlib (Matplotlib License).
 The model files in `web/model/` were trained on the PetFinder.my AI Fur Good competition data
 (https://www.kaggle.com/competitions/petfinder-ai-fur-good/data), which is subject to the competition rules and is not
 included here. The one exception is `web/data/labels.json`: the competition's breed, colour and state lookup tables
-(ID and name only), which the form needs to produce the model's inputs.
+(ID and name only), which the form needs to produce the model's inputs. The stolen-photo threshold in
+`web/model/dup_check.json` was chosen on the competition photos (notebook section 14); no competition photo or
+embedding is included.

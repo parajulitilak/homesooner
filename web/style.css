@@ -81,3 +81,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 .photo-progress{font-size:14px;font-weight:600;color:var(--teal);margin:10px 0 0}
 #coverRange{margin:10px 0 0}.cover-note{font-size:14.5px;margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--teal-2);color:var(--ink)}
 .footnote a{color:var(--teal)}
+/* stolen-photo check: a calm note, not an alarm */
+.dup-note{margin:10px 0;padding:10px 12px;border-radius:10px;background:#fdf6e9;border:1px solid #efd9b0;font-size:14px}
+.dup-note p{margin:0 0 6px}.dup-note .small{font-size:13px}.dup-note .muted{color:var(--muted);margin:6px 0 0}
+.thumb.dup{border-color:#c98a1a}.thumb.dup::after{content:"Match";position:absolute;right:4px;bottom:4px;background:#8a5300;color:#fff;font-size:11px;padding:1px 6px;border-radius:99px}

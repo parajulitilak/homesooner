@@ -17,7 +17,9 @@ Independent entry to the Kaggle PetFinder.my AI Fur Good hackathon; not affiliat
 1. **Photos and a short form** (the fields PetFinder.my already asks for). The 64 MB CLIP photo model downloads once,
    on the first photo, and is checked against a pinned SHA-256; on Data Saver or 2G/3G the app stays in a lite mode
    (form and simple photo checks) until the user asks for it. Images that are not a dog or cat photo (blank, document,
-   screenshot) are refused, and a photo that looks like the other species gets a note.
+   screenshot) are refused, and a photo that looks like the other species gets a note. A photo that closely matches
+   one already listed elsewhere gets a calm warning, and the card waits until the rescuer confirms it is their own
+   pet and photo (see *Stolen-photo check*).
 2. **Listing strength** (0-100) with calibrated odds of adoption within a month and of still waiting after 100 days.
    On a phone a sticky bar keeps the score in view while the form is edited.
 3. **Fixes ranked by the model's what-if prediction** (associations, not causal effects) and a **cover ranking** among
@@ -43,11 +45,11 @@ card cannot carry a second way to pay. HomeSooner cannot verify who owns a donat
 listing ID on PetFinder.my. The app and the campaign page never contact PetFinder.my.
 
 ## Layout
-- `src/` — feature engineering, validation, training and ONNX export; `funds_model.py`, `synth_transactions.py`, `pet_gate.py`, `sponsor_alloc.py`
+- `src/` — feature engineering, validation, training and ONNX export; `funds_model.py`, `synth_transactions.py`, `pet_gate.py`, `sponsor_alloc.py`, `dup_check.py` + `dup_registry.py` (stolen-photo check)
 - `web/` — the static site: `index.html` + `app.js` (the app), `campaign.html` + `campaign.js` (donor page),
   `sponsor.html` + `sponsor.js` (sponsor pool demo), `campaign-state.js` (shared rules), `features.js` / `clip.js` / `predict.js` (browser mirror of the Python features
   and inference, parity-tested)
-- `web/model/` — `adoption.onnx` (LightGBM, 1.85 MB), `adoption_meta.json`, `photo_ridge.json`, `pet_gate.json`
+- `web/model/` — `adoption.onnx` (LightGBM, 1.85 MB), `adoption_meta.json`, `photo_ridge.json`, `pet_gate.json`, `dup_check.json`
 - `test/` — app and campaign tests, and parity tests; see *Tests* below
 
 ## Validated results (5-fold GroupKFold by RescuerID, three seeds; LightGBM; thresholds matched to class distribution)
@@ -153,6 +155,42 @@ Type on 0.25% of competition photos. Not measured: real-world non-pet photos (pe
 (lite mode) only blank images are refused, by a pixel check (luma standard deviation under 8; the lowest value in the
 competition photos is 11.4).
 
+## Stolen-photo check
+
+A scammer can copy a listed pet's photo into their own fundraiser. The browser trims flat borders, screenshot frames
+and text banners from each photo (`dupBox` in `web/clip.js`; `src/dup_check.py` is the same code in Python), embeds
+the rest with the same CLIP model (photo and mirror), and compares it by cosine with a registry. A match at cosine
+>= 0.9609 shows "This photo closely matches a photo already listed elsewhere" and holds the card until the rescuer
+ticks that it is their own pet and photo; unticking takes the card down. In this demo the registry is six synthetic
+drawn pictures in `web/model/dup_check.json` (embeddings only, made by `src/dup_registry.py`) plus campaigns made on
+this device (localStorage, last 50). In production PetFinder.my would hold the registry of listed photos on its server.
+No competition photo or embedding is shipped.
+
+Notebook section 14 measured it on competition photos. Each of 2,000 covers got two different edits of the six (4,000 copies), and each
+copy was searched against all 14,652 cover embeddings. Rescuers were split in half: the threshold was fixed on half A
+so that at most 0.1% of searches flag a different rescuer's cover, and every number below is from half B (95% CIs
+resample rescuers).
+
+| Edit (half B) | Copies | Found | 95% CI | AUC |
+|---|---|---|---|---|
+| Crop 5-20% | 346 | 59.2% | 54.1-64.2% | 0.957 |
+| Resize to 40-80% | 368 | 60.9% | 55.2-66.1% | 0.948 |
+| JPEG quality 40-80 | 370 | 84.9% | 80.4-88.4% | 0.994 |
+| Mirror | 368 | 100% | - | 1.000 |
+| Text banner (12-25% of height) | 366 | 57.7% | 52.5-62.6% | 0.940 |
+| Screenshot frame | 352 | 81.8% | 77.2-86.0% | 0.898 |
+| All edits | 2,170 | 74.2% | 72.2-76.1% | 0.957 |
+
+False flags in half B: 7 of 7,482 unedited covers (0.094%, CI 0.029-0.164%), 4 of 1,184 non-cover photos (0.34%).
+A different photo of the same pet matched its own cover 44 of 1,184 times (3.7%, CI 2.3-5.0%), mostly near-identical
+shots from one session. Pixel-identical pictures (16 x 16 grey thumbnails correlating >= 0.9) were left out of the
+negatives. Weak spots: crops, resizes and banners are found only about 60% of the time, and a production registry far
+larger than 14,652 photos would raise the false-flag rate. Already in the data at this threshold: 51 cover pairs
+across different rescuers (100 covers, 65 rescuers), 86% pixel-identical; the rest are the same animal in another shot
+or look-alike kittens. Parity: the browser's trim box, CLIP input and embedding match Python (cosine 1.0000000) on 16
+edited photos. Cost: a photo without a border adds about 0.1 s (trim check); a trimmed photo adds one CLIP run of two
+images (measured in Chromium: 0.8 -> 1.5 s for a 640 px photo, 1.3 -> 2.1-2.8 s for 12 MP). `dup_check.json` is one extra same-origin file (18 KB).
+
 ## Expected funds vs cost
 
 `python src/funds_model.py` (numpy only) prints the estimate used in the writeup; notebook section 13 runs the same
@@ -160,7 +198,7 @@ code. Per 1,000 monthly active rescuers, the slow-band share (30%) and goals (RM
 shipped calibration in `web/model/adoption_meta.json`. The funnel (cards shared, reach, link click-through,
 donation-page conversion, average gift, DuitNow/FPX/PayPal fees) uses cited public figures, each as a low/base/high
 triangular range. 10,000 Monte Carlo draws give RM 52 / 126 / 287 a month (P10 / P50 / P90, net of fees), against $0
-hosting as deployed, or $6.86 (RM 28.6) for 1,000 new users on a paid CDN at $0.085 per decimal GB (first visit 80.7 MB:
+hosting as deployed, or $6.87 (RM 28.7) for 1,000 new users on a paid CDN at $0.085 per decimal GB (first visit 80.8 MB:
 every file the app can fetch plus CLIP; the donor page and the sample log are not part of a rescuer's visit). Click-through and
 reach move the result most. This is a planning estimate: no card has been tested with real donors.
 `docs/funds_model.json` lists every parameter with its source URL and the figure quoted.
@@ -218,6 +256,8 @@ python src/pet_gate.py --text models/clip/text_model.onnx --tok models/clip/toke
     --vision models/clip/vision_model_q4.onnx --emb data/clip_emb_q4.npy --ids data/clip_ids.csv \
     --train data/raw/petfinder-adoption-prediction/train/train.csv   # pet-photo gate -> web/model/pet_gate.json
 python src/funds_model.py --json docs/funds_model.json      # expected funds vs cost
+python src/dup_registry.py --clip models/clip/vision_model_q4.onnx --check nb_out/model/dup_check.json \
+    --synthetic 6 --out web/model/dup_check.json             # stolen-photo threshold (notebook section 14) + demo registry
 ```
 
 The other scripts in `src/` are the exploratory and ablation runs behind the notes above and are not needed to rebuild
@@ -229,16 +269,17 @@ and the training pipeline always use the same file.
 
 ## Tests
 
-Node 22 with `npm i playwright`, plus Chromium. Three suites need no competition data. Serve `web/` under a sub-path,
+Node 22 with `npm i playwright`, plus Chromium. Four suites need no competition data. Serve `web/` under a sub-path,
 as GitHub Pages does (for example copy it to `site/homesooner/` and run `python -m http.server 8820` in `site/`), then:
 
 ```bash
 HS_URL=http://127.0.0.1:8820/homesooner/ node test/campaign.mjs         # campaign page and simulated checkout
 HS_URL=http://127.0.0.1:8820/homesooner/ node test/app_safeguards.mjs   # app: safeguards, photos, gate, validation
 HS_URL=http://127.0.0.1:8820/homesooner/ node test/sponsor.mjs          # sponsor pool: split, CSV, simulated checkout
+HS_URL=http://127.0.0.1:8820/homesooner/ node test/dupcheck.mjs         # stolen-photo check: edited copies, override, device registry
 ```
 
-`app_safeguards.mjs` loads CLIP from the served copy, so put the pinned `vision_model_q4.onnx`
+`app_safeguards.mjs` and `dupcheck.mjs` load CLIP from the served copy, so put the pinned `vision_model_q4.onnx`
 (`python src/download_models.py`) at `site/homesooner/model/clip/`. Optional: `JSQR=<path to jsQR.js>` also decodes the
 card's QR code, and `HS_PET_PHOTO=<a dog or cat photo>` checks that a real pet photo passes the gate.
 
